@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>NodeMCU Studio — среда программирования ESP8266</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/workspace.css">
+<link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/nodes.css">
+<link rel="stylesheet" href="css/overlays.css">
+</head>
+<body>
+
+<!-- ============ Верхняя панель ============ -->
+<header class="topbar">
+  <span class="logo">
+    <svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 2v5M14 2v5M10 17v5M14 17v5M2 10h5M2 14h5M17 10h5M17 14h5"/></svg>
+    <span>NodeMCU Studio<small>MicroPython · WebREPL</small></span>
+  </span>
+
+  <span class="conn" title="Состояние подключения к плате">
+    <i class="dot" id="connDot"></i>
+    <span id="connText">Offline</span>
+  </span>
+
+  <button class="btn" id="connectBtn">Подключить</button>
+
+  <button class="btn ghost" id="runBtn" title="Выполнить код на плате, не сохраняя его в main.py"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg><span id="runBtnText">Запуск</span></button>
+  <button class="btn ghost" id="sendBtn" title="Сохранить скетч в main.py и перезагрузить плату"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>Загрузка</button>
+
+  <span class="spacer"></span>
+
+  <button class="btn ghost" id="sketchSaveBtn" title="Сохранить скетч в файл .json"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>Скетч</button>
+  <button class="btn ghost" id="sketchLoadBtn" title="Загрузить скетч из файла .json"><svg viewBox="0 0 24 24"><path d="M5 20h14M12 3v12M7 10l5 5 5-5"/></svg>Открыть</button>
+  <input type="file" id="sketchFile" accept=".json,application/json" hidden>
+</header>
+
+<!-- ============ Панель настроек ============ -->
+<details class="settings" id="settingsPanel">
+  <summary>Настройки</summary>
+  <div class="settings-grid">
+    <div class="set-row"><span>Шрифт кода</span><input type="range" id="fontSize" min="10" max="24" step="1" value="13"><output id="fontSizeOut">13</output></div>
+    <div class="set-row"><span>Масштаб UI</span><input type="range" id="uiScale" min="80" max="140" step="5" value="100"><output id="uiScaleOut">100%</output></div>
+    <div class="set-row"><span>Масштаб нодов</span><input type="range" id="blockScale" min="80" max="140" step="5" value="100"><output id="blockScaleOut">100%</output></div>
+    <div class="set-row"><span>Табуляция</span>
+      <select id="tabSize"><option value="2">2 пробела</option><option value="4" selected>4 пробела</option><option value="8">8 пробелов</option></select>
+    </div>
+    <div class="set-row"><span>Акцентный цвет</span><input type="color" id="accent" value="#4a88c7"></div>
+    <div class="set-row"><span>Экранная клавиатура</span><input type="checkbox" id="kbToggle"></div>
+    <div class="set-row"><span>Номера строк</span><input type="checkbox" id="lineNums" checked></div>
+    <div class="set-row"><span>Перенос строк</span><input type="checkbox" id="wrapToggle"></div>
+    <div class="set-row"><span>Сетка нодов</span><input type="checkbox" id="gridToggle" checked></div>
+    <div class="set-row"><span>Автопрокрутка</span><input type="checkbox" id="autoScroll" checked></div>
+  </div>
+</details>
+
+<div class="app">
+<main>
+
+<!-- ============ Палитра ============ -->
+<aside class="left">
+  <div class="panel-title">
+    <span id="paletteTitle">Быстрые вставки</span>
+  </div>
+  <div id="paletteList"></div>
+</aside>
+
+<section class="center">
+  <div class="modebar">
+    <div class="tabs">
+      <button class="tab" id="codeTab"><svg viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>Код</button>
+      <button class="tab active" id="nodeTab"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/><path d="M7 10v4h10"/></svg>Ноды</button>
+    </div>
+    <span class="filechip">main.py</span>
+    <span class="badge" id="sourceBadge">источник: ноды</span>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="clearBtn" title="Оставить только минимальный каркас: импорты и надписи пинов"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Очистить</button>
+    <button class="btn ghost" id="copyBtn">Копировать</button>
+  </div>
+  <div class="editor-wrap" id="editorWrap">
+    <div class="gutter" id="gutter"></div>
+    <div class="code-area" id="codeArea">
+      <pre id="highlight"></pre>
+      <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    </div>
+  </div>
+  <div class="node-canvas" id="nodeCanvas"></div>
+</section>
+
+<aside class="right">
+  <div class="pinout">
+    <div class="panel-title center-title">
+      <span>NodeMCU V3</span>
+    </div>
+    <div class="pin-wrap" id="pinWrap"></div>
+    <div class="legend">
+      <span><i class="k-gpio"></i>GPIO</span>
+      <span><i class="k-pwr"></i>питание</span>
+      <span><i class="k-gnd"></i>GND</span>
+      <span><i class="k-boot"></i>boot</span>
+      <span><i class="k-flash"></i>flash</span>
+      <span><i class="k-uart"></i>UART</span>
+      <span><i class="k-adc"></i>ADC</span>
+      <span><i class="k-ctrl"></i>сброс/включение</span>
+    </div>
+    <div class="pin-info" id="pinInfo"><b>Выберите пин</b><br>Нажмите на маркер рядом с нужным пином на плате: появится пояснение, а имя пина вставится в код.</div>
+  </div>
+</aside>
+
+</main>
+
+<section class="terminal" id="terminal">
+<div class="term-resize" id="termResize" title="Потяните вверх или вниз, чтобы изменить высоту терминала"></div>
+<div class="term-head">
+<span>Терминал</span>
+<span class="badge" id="termMode">WebREPL</span>
+<div class="spacer"></div>
+<button class="btn ghost" id="termClear" title="Очистить терминал">Очистить</button>
+<button class="btn ghost" id="termCopy" title="Скопировать всё содержимое терминала"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/></svg>Копировать</button>
+<button class="btn ghost" id="termSave" title="Сохранить терминал в текстовый файл"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>Сохранить</button>
+</div>
+<div class="term-out" id="termOut"></div>
+<div class="term-input"><span>&gt;&gt;&gt;</span><input id="termInput" placeholder="Команда REPL или Python-выражение…" spellcheck="false"></div>
+</section>
+
+<section class="keyboard" id="keyboard">
+<div class="kb-tabs" id="kbTabs"></div>
+<div class="kb-grid" id="kbGrid"></div>
+</section>
+
+<footer class="statusbar">
+<span>Режим: <b id="stMode">Код</b></span>
+<span>Ln <b id="stLn">1</b>, Col <b id="stCol">1</b></span>
+<span>Плата: <b id="stConn">нет</b></span>
+<span class="spacer"></span>
+<span>Ctrl+Enter — запуск · Ctrl+S — загрузка в main.py · Tab — отступ</span>
+</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="js/00-core.js"></script>
+<script src="js/15-nodes.js"></script>
+<script src="js/20-editor.js"></script>
+<script src="js/30-pinout.js"></script>
+<script src="js/50-webrepl.js"></script>
+<script src="js/60-keyboard.js"></script>
+<script src="js/70-settings.js"></script>
+<script src="js/75-sketch.js"></script>
+<script src="js/77-terminal.js"></script>
+<script src="js/78-workspace.js"></script>
+<script src="js/80-app.js"></script>
+</body>
+</html>

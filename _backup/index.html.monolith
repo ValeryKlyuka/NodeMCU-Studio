@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>NodeMCU Studio — среда программирования ESP8266</title>
+<style>
+/* ============================================================
+   NodeMCU Studio — тема PyCharm Darcula
+   ============================================================ */
+:root{
+  --bg:#2b2b2b;
+  --panel:#313335;
+  --panel-2:#3c3f41;
+  --panel-3:#45494a;
+  --border:#3c3f41;
+  --border-2:#4e5155;
+  --text:#a9b7c6;
+  --text-dim:#808080;
+  --text-bright:#dfe1e5;
+  --accent:#4a88c7;
+  --accent-soft:rgba(74,136,199,.18);
+
+  /* токены подсветки */
+  --tok-k:#cc7832;   /* ключевые слова */
+  --tok-s:#6a8759;   /* строки */
+  --tok-n:#6897bb;   /* числа */
+  --tok-c:#808080;   /* комментарии */
+  --tok-f:#ffc66d;   /* функции */
+  --tok-v:#9876aa;   /* константы */
+  --tok-b:#a9b7c6;   /* имена */
+
+  --ok:#6a8759;
+  --warn:#e8bf6a;
+  --err:#c75450;
+  --info:#6897bb;
+
+  /* управляются из настроек */
+  --code-font:13px;
+  --scale:1;
+  --block-scale:1;
+  --tab:4;
+
+  --ui-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,"DejaVu Sans Mono","Courier New",monospace;
+  --radius:6px;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--ui-font);
+  font-size:calc(14px * var(--scale));
+  line-height:1.4;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  -webkit-text-size-adjust:100%;
+}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+h1,h2,h3,h4{margin:0;font-weight:600}
+svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.spacer{flex:1 1 auto}
+
+/* ---------- прокрутка ---------- */
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:var(--bg)}
+*::-webkit-scrollbar-thumb{background:#4e5155;border-radius:5px;border:2px solid var(--bg)}
+*::-webkit-scrollbar-thumb:hover{background:#5c6063}
+
+/* ============================================================
+   Верхняя панель
+   ============================================================ */
+.topbar{
+  display:flex;align-items:center;gap:.5rem;
+  padding:.4rem .6rem;
+  background:var(--panel);
+  border-bottom:1px solid var(--border-2);
+  flex:none;flex-wrap:wrap;
+}
+.logo{display:flex;align-items:center;gap:.45rem;font-weight:700;color:var(--text-bright);white-space:nowrap}
+.logo svg{width:20px;height:20px;color:var(--accent)}
+.logo small{display:block;font-weight:400;font-size:.68rem;color:var(--text-dim);line-height:1}
+
+.conn{display:flex;align-items:center;gap:.35rem;padding:.25rem .5rem;background:var(--bg);border:1px solid var(--border-2);border-radius:var(--radius);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--text-dim);flex:none;transition:background .2s,box-shadow .2s}
+.dot.on{background:#5fa04a;box-shadow:0 0 6px #5fa04a}
+.dot.warn{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.dot.err{background:var(--err);box-shadow:0 0 6px var(--err)}
+#connText{font-size:.8rem;color:var(--text-dim);min-width:5.2rem}
+
+.field{display:flex;align-items:center;gap:.3rem}
+.field label{font-size:.75rem;color:var(--text-dim)}
+input[type=text],input[type=password],input[type=number],select{
+  background:var(--bg);border:1px solid var(--border-2);border-radius:4px;
+  padding:.28rem .45rem;color:var(--text);outline:none;min-width:0;
+}
+input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{
+  border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)
+}
+#ip{width:8.6rem}
+#pass{width:6.4rem}
+input[type=range]{accent-color:var(--accent);height:1.1rem}
+input[type=color]{
+  width:2.2rem;height:1.6rem;padding:0;border:1px solid var(--border-2);
+  border-radius:4px;background:var(--bg);cursor:pointer
+}
+input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor:pointer}
+
+/* ---------- кнопки ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:.35rem;
+  background:var(--accent);color:#fff;border:1px solid transparent;
+  border-radius:var(--radius);padding:.32rem .6rem;cursor:pointer;
+  font-size:.82rem;white-space:nowrap;transition:background .15s,filter .15s
+}
+.btn:hover{filter:brightness(1.12)}
+.btn:active{filter:brightness(.9)}
+.btn.ghost{background:var(--panel-2);color:var(--text);border-color:var(--border-2)}
+.btn.ghost:hover{background:var(--panel-3)}
+.btn svg{width:14px;height:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ============================================================
+   Панель настроек (сворачиваемая, без JS)
+   ============================================================ */
+.settings{flex:none;background:var(--panel-2);border-bottom:1px solid var(--border-2)}
+.settings>summary{
+  cursor:pointer;padding:.35rem .7rem;font-size:.8rem;color:var(--text-dim);
+  list-style:none;display:flex;align-items:center;gap:.4rem;user-select:none
+}
+.settings>summary::-webkit-details-marker{display:none}
+.settings>summary::before{content:"▸";transition:transform .15s;display:inline-block}
+.settings[open]>summary::before{transform:rotate(90deg)}
+.settings>summary:hover{color:var(--text-bright);background:var(--panel-3)}
+.settings-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:.5rem .9rem;padding:.6rem .7rem;border-top:1px solid var(--border-2)
+}
+.set-row{display:flex;align-items:center;gap:.45rem;font-size:.78rem;color:var(--text-dim)}
+.set-row>span:first-child{min-width:6.4rem;white-space:nowrap}
+.set-row output{color:var(--text-bright);font-variant-numeric:tabular-nums;min-width:2.6rem;text-align:right}
+.set-row input[type=range]{flex:1;min-width:5rem}
+.set-row input[type=number]{width:4rem}
+.set-row input[type=checkbox]{margin-left:auto}
+
+/* ============================================================
+   Каркас приложения
+   ============================================================ */
+.app{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+main{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+  display:grid;grid-template-columns:230px minmax(0,1fr) 320px;
+}
+
+/* ---------- левая панель: палитра ---------- */
+.left{
+  background:var(--panel);border-right:1px solid var(--border-2);
+  overflow-y:auto;overflow-x:hidden;min-width:0;
+}
+.panel-title{
+  display:flex;align-items:center;gap:.4rem;justify-content:space-between;
+  padding:.45rem .6rem;font-size:.78rem;font-weight:600;color:var(--text-bright);
+  background:var(--panel-2);border-bottom:1px solid var(--border-2);
+  position:sticky;top:0;z-index:2
+}
+.badge{
+  font-size:.66rem;font-weight:400;color:var(--text-dim);
+  background:var(--bg);border:1px solid var(--border-2);
+  border-radius:999px;padding:.05rem .45rem;white-space:nowrap
+}
+.badge.dirty{color:var(--warn);border-color:var(--warn)}
+#paletteList{padding:.5rem}
+.cat{margin-bottom:.7rem}
+.cat h3{
+  display:flex;align-items:center;gap:.35rem;
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;
+  margin:0 0 .3rem .15rem;opacity:.9
+}
+.cat h3 svg{width:13px;height:13px}
+.palette-block{
+  display:flex;align-items:flex-start;gap:.45rem;width:100%;text-align:left;
+  background:var(--panel-2);border:1px solid var(--border-2);
+  border-left:3px solid var(--cat,var(--accent));
+  border-radius:var(--radius);padding:.4rem .5rem;margin-bottom:.3rem;
+  cursor:pointer;color:var(--text);transition:background .15s,transform .1s
+}
+.palette-block:hover{background:var(--panel-3)}
+.palette-block:active{transform:scale(.985)}
+.palette-block svg{width:15px;height:15px;color:var(--cat,var(--accent));margin-top:.1rem}
+.palette-block span{display:block;font-size:.8rem;line-height:1.25;min-width:0}
+.palette-block small{
+  display:block;font-family:var(--mono);font-size:.68rem;color:var(--text-dim);
+  margin-top:.15rem;overflow-wrap:anywhere
+}
+
+/* ============================================================
+   Центр: редактор и блоки
+   ============================================================ */
+.center{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+.modebar{
+  display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+  padding:.35rem .6rem;background:var(--panel);border-bottom:1px solid var(--border-2);flex:none
+}
+.tabs{display:flex;gap:.2rem}
+.tab{
+  display:inline-flex;align-items:center;gap:.35rem;
+  background:transparent;border:1px solid transparent;border-radius:var(--radius);
+  padding:.28rem .65rem;cursor:pointer;color:var(--text-dim);font-size:.82rem
+}
+.tab:hover{background:var(--panel-2);color:var(--text)}
+.tab.active{background:var(--bg);border-color:var(--border-2);color:var(--text-bright)}
+.tab svg{width:14px;height:14px}
+.filechip{
+  font-family:var(--mono);font-size:.75rem;color:var(--text-dim);
+  background:var(--bg);border:1px solid var(--border-2);
+  border-radius:4px;padding:.12rem .45rem
+}
+
+/* ---------- редактор ---------- */
+.editor-wrap{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+  display:grid;grid-template-columns:auto minmax(0,1fr)
+}
+.gutter{
+  background:var(--panel);border-right:1px solid var(--border-2);
+  padding:.5rem .45rem;text-align:right;overflow:hidden;
+  font-family:var(--mono);font-size:var(--code-font);line-height:1.5;
+  color:var(--text-dim);user-select:none;min-width:2.6rem
+}
+.gutter div{height:1.5em}
+.gutter div.active{color:var(--text-bright);background:var(--panel-2);border-radius:3px}
+.code-area{position:relative;overflow:auto;min-width:0;background:var(--bg)}
+#highlight,#editor{
+  margin:0;border:0;padding:.5rem .7rem;
+  font-family:var(--mono);font-size:var(--code-font);line-height:1.5;
+  tab-size:var(--tab);-moz-tab-size:var(--tab);
+  white-space:pre;overflow-wrap:normal
+}
+#highlight{
+  position:absolute;top:0;left:0;min-width:100%;
+  pointer-events:none;color:var(--text)
+}
+#editor{
+  position:relative;display:block;width:100%;min-height:100%;
+  field-sizing:content;
+  background:transparent;color:transparent;caret-color:var(--text-bright);
+  outline:none;resize:none;overflow:hidden
+}
+/* Если field-sizing не поддерживается — textarea прокручивается сама,
+   чтобы длинный код оставался доступным (подсветка тогда не следует за прокруткой). */
+@supports not (field-sizing: content){
+  #editor{overflow:auto}
+  .code-area{overflow:hidden}
+}
+#editor::selection{background:rgba(33,66,131,.8)}
+.code-area.wrap #highlight,.code-area.wrap #editor{
+  white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere
+}
+
+/* токены */
+.tok-k{color:var(--tok-k)}
+.tok-s{color:var(--tok-s)}
+.tok-n{color:var(--tok-n)}
+.tok-c{color:var(--tok-c);font-style:italic}
+.tok-f{color:var(--tok-f)}
+.tok-v{color:var(--tok-v)}
+.tok-b{color:var(--tok-b)}
+
+/* ---------- блоки ---------- */
+.block-canvas{
+  flex:1 1 auto;min-height:0;overflow:auto;padding:.7rem;
+  background-image:radial-gradient(circle,#3a3d3f 1px,transparent 1px);
+  background-size:16px 16px
+}
+.block-canvas.nogrid{background-image:none}
+.block-list{display:flex;flex-direction:column;gap:.4rem}
+.block{
+  background:var(--panel-2);border:1px solid var(--border-2);
+  border-left:4px solid var(--cat,var(--accent));
+  border-radius:var(--radius);overflow:hidden;
+  font-size:calc(.85rem * var(--block-scale))
+}
+.block-head{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.4rem .5rem}
+.block-head>svg{width:15px;height:15px;color:var(--cat,var(--accent))}
+.block-title{font-weight:600;color:var(--text-bright);white-space:nowrap}
+.block-fields{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;margin-left:auto}
+.block-fields input,.block-fields select{
+  background:var(--bg);border:1px solid var(--border-2);border-radius:4px;
+  padding:.15rem .35rem;font-family:var(--mono);font-size:.78em;max-width:8.5rem
+}
+.block-fields input[type=number]{width:4.5rem}
+.block-actions{display:flex;gap:.15rem}
+.icon-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:1.7rem;height:1.7rem;background:transparent;border:1px solid transparent;
+  border-radius:4px;color:var(--text-dim);cursor:pointer
+}
+.icon-btn:hover{background:var(--panel-3);color:var(--text-bright)}
+.icon-btn svg{width:13px;height:13px}
+.block-body{
+  padding:.4rem .5rem .5rem 1rem;
+  border-top:1px solid var(--border);background:rgba(0,0,0,.16)
+}
+.block-body .block-list{margin-bottom:.4rem}
+.add-child{
+  display:inline-flex;align-items:center;gap:.3rem;
+  background:transparent;border:1px dashed var(--border-2);border-radius:4px;
+  padding:.2rem .5rem;color:var(--text-dim);cursor:pointer;font-size:.78rem
+}
+.add-child:hover{color:var(--accent);border-color:var(--accent)}
+.add-child svg{width:12px;height:12px}
+.drop-hint{
+  font-size:.76rem;color:var(--text-dim);
+  border:1px dashed var(--border-2);border-radius:var(--radius);
+  padding:.5rem .6rem;background:rgba(0,0,0,.15)
+}
+
+/* ============================================================
+   Правая панель: распиновка и виртуальная плата
+   ============================================================ */
+.right{
+  background:var(--panel);border-left:1px solid var(--border-2);
+  overflow-y:auto;overflow-x:hidden;min-width:0
+}
+.pinout,.virtual{border-bottom:1px solid var(--border-2);padding-bottom:.6rem}
+#pinoutSvg{padding:.5rem;display:flex;justify-content:center}
+#pinoutSvg svg{width:100%;height:auto;max-width:300px;stroke:none}
+#pinoutSvg .pin{cursor:pointer}
+#pinoutSvg .pin rect{transition:opacity .15s}
+#pinoutSvg .pin:hover rect{opacity:1;stroke:#fff;stroke-width:.6}
+#pinoutSvg .pin text{
+  font-family:var(--mono);font-size:6px;fill:#1e1f22;font-weight:700;
+  stroke:none;pointer-events:none
+}
+#pinoutSvg .pin text.sub{font-size:4.6px;font-weight:400;fill:#2b2b2b}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem .7rem;padding:.4rem .6rem;font-size:.72rem;color:var(--text-dim)}
+.legend span{display:inline-flex;align-items:center;gap:.3rem}
+.legend i{width:.7rem;height:.7rem;border-radius:2px;display:inline-block;flex:none}
+.pin-info{
+  margin:.3rem .6rem 0;padding:.5rem .55rem;font-size:.75rem;line-height:1.45;
+  background:var(--bg);border:1px solid var(--border-2);border-radius:var(--radius);
+  color:var(--text-dim)
+}
+.pin-info b{color:var(--text-bright)}
+.pin-info code{
+  font-family:var(--mono);font-size:.72rem;color:var(--tok-n);
+  background:var(--panel-2);border-radius:3px;padding:.02rem .25rem
+}
+.warn{color:var(--warn)}
+
+/* ---------- виртуальная плата ---------- */
+.led-row{display:flex;align-items:center;gap:.7rem;padding:.5rem .6rem}
+.led{
+  position:relative;width:44px;height:44px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 35% 30%,#4a4d50,#232527);
+  border:2px solid #5a5d5f
+}
+.led-glow{
+  position:absolute;inset:-8px;border-radius:50%;
+  background:radial-gradient(circle,var(--led-color,#c75450) 0%,transparent 68%);
+  opacity:var(--led-op,0);transition:opacity .12s linear
+}
+.meter{
+  height:8px;background:var(--bg);border:1px solid var(--border-2);
+  border-radius:999px;overflow:hidden;margin:.3rem .6rem
+}
+.meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
+.ctl{display:flex;align-items:center;gap:.5rem;padding:0 .6rem;font-size:.78rem;color:var(--text-dim)}
+.ctl output{color:var(--text-bright);font-variant-numeric:tabular-nums;min-width:2.4rem;text-align:right}
+.pin-states{display:flex;flex-wrap:wrap;gap:.25rem;padding:.5rem .6rem 0}
+.pin-state{
+  font-family:var(--mono);font-size:.7rem;padding:.1rem .35rem;border-radius:3px;
+  background:var(--bg);border:1px solid var(--border-2);color:var(--text-dim)
+}
+.pin-state.high{background:var(--ok);border-color:var(--ok);color:#1e1f22;font-weight:700}
+
+/* ============================================================
+   Терминал
+   ============================================================ */
+.terminal{
+  flex:none;display:flex;flex-direction:column;height:170px;
+  background:var(--panel);border-top:1px solid var(--border-2)
+}
+.term-head{
+  display:flex;align-items:center;gap:.5rem;
+  padding:.35rem .6rem;background:var(--panel-2);
+  border-bottom:1px solid var(--border-2);font-size:.8rem;font-weight:600;
+  color:var(--text-bright);flex:none
+}
+.term-out{
+  flex:1 1 auto;overflow-y:auto;padding:.4rem .6rem;
+  font-family:var(--mono);font-size:12px;line-height:1.5;background:var(--bg)
+}
+.term-line{display:flex;gap:.5rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.term-time{color:#5c6063;flex:none;user-select:none}
+.term-text{min-width:0}
+.term-line.info .term-text{color:var(--info)}
+.term-line.ok   .term-text{color:var(--ok)}
+.term-line.err  .term-text{color:var(--err)}
+.term-line.warn .term-text{color:var(--warn)}
+.term-line.in   .term-text{color:var(--accent)}
+.term-line.out  .term-text{color:var(--text-bright)}
+.term-line.raw  .term-text{color:var(--text-dim)}
+.term-input{
+  display:flex;align-items:center;gap:.5rem;flex:none;
+  padding:.35rem .6rem;background:var(--panel-2);border-top:1px solid var(--border-2)
+}
+.term-input span{font-family:var(--mono);color:var(--ok);flex:none}
+.term-input input{
+  flex:1;background:var(--bg);border:1px solid var(--border-2);border-radius:4px;
+  padding:.3rem .5rem;font-family:var(--mono);outline:none;min-width:0
+}
+.term-input input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+
+/* ============================================================
+   Экранная клавиатура
+   ============================================================ */
+.keyboard{display:none;flex:none;background:var(--panel);border-top:1px solid var(--border-2)}
+.keyboard.on{display:block}
+.kb-tabs{display:flex;gap:.2rem;padding:.3rem .5rem;overflow-x:auto;background:var(--panel-2)}
+.kb-tab{
+  background:transparent;border:1px solid transparent;border-radius:4px;
+  padding:.2rem .55rem;cursor:pointer;color:var(--text-dim);font-size:.76rem;white-space:nowrap
+}
+.kb-tab:hover{background:var(--panel-3);color:var(--text)}
+.kb-tab.active{background:var(--bg);border-color:var(--border-2);color:var(--text-bright)}
+.kb-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));
+  gap:.25rem;padding:.45rem .5rem;max-height:150px;overflow-y:auto
+}
+.key{
+  background:var(--panel-2);border:1px solid var(--border-2);border-radius:4px;
+  padding:.35rem .2rem;cursor:pointer;color:var(--text);
+  font-family:var(--mono);font-size:.78rem;text-align:center;
+  transition:background .12s,transform .08s;user-select:none
+}
+.key:hover{background:var(--panel-3)}
+.key:active{transform:scale(.94);background:var(--accent);color:#fff}
+.key.wide{grid-column:span 2}
+.key.accent{color:var(--warn);border-color:var(--warn)}
+
+/* ============================================================
+   Статусбар и уведомления
+   ============================================================ */
+.statusbar{
+  display:flex;align-items:center;gap:1rem;flex:none;flex-wrap:wrap;
+  padding:.22rem .6rem;background:var(--panel-2);
+  border-top:1px solid var(--border-2);font-size:.72rem;color:var(--text-dim)
+}
+.statusbar b{color:var(--text-bright);font-weight:600}
+.toast{
+  position:fixed;left:50%;bottom:1.4rem;transform:translateX(-50%);
+  display:flex;flex-direction:column;gap:.35rem;align-items:center;
+  pointer-events:none;z-index:50
+}
+.toast>div{
+  background:var(--panel-3);color:var(--text-bright);
+  border:1px solid var(--border-2);border-left:3px solid var(--accent);
+  border-radius:var(--radius);padding:.45rem .8rem;font-size:.82rem;
+  box-shadow:0 6px 20px rgba(0,0,0,.45);animation:toast-in .18s ease-out
+}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ============================================================
+   Адаптив: планшет / узкий экран
+   ============================================================ */
+@media (max-width:1180px){
+  main{grid-template-columns:200px minmax(0,1fr) 270px}
+}
+@media (max-width:980px){
+  main{grid-template-columns:minmax(0,1fr) 260px}
+  .left{display:none}
+}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{overflow:visible;min-height:0}
+  /* одна колонка: секции идут друг под другом и задают высоту сами */
+  main{display:flex;flex-direction:column;overflow:visible;min-height:0}
+  .center{min-height:0;flex:none}
+  .right{border-left:0;border-top:1px solid var(--border-2);flex:none}
+  .left{display:block;border-right:0;border-bottom:1px solid var(--border-2);flex:none}
+  /* фиксированная высота, иначе редактор перерастает свою секцию и наезжает на панель */
+  .editor-wrap{height:52vh;min-height:220px;flex:none}
+  .block-canvas{height:52vh;min-height:220px;flex:none}
+  .terminal{height:150px}
+  .topbar{gap:.35rem}
+  #ip{width:7rem}
+  .settings-grid{grid-template-columns:1fr}
+}
+@media (pointer:coarse){
+  .icon-btn{width:2.1rem;height:2.1rem}
+  .btn{padding:.4rem .7rem}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ Верхняя панель ============ -->
+<header class="topbar">
+  <span class="logo">
+    <svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 2v5M14 2v5M10 17v5M14 17v5M2 10h5M2 14h5M17 10h5M17 14h5"/></svg>
+    <span>NodeMCU Studio<small>MicroPython · WebREPL</small></span>
+  </span>
+
+  <span class="conn">
+    <i class="dot" id="connDot"></i>
+    <span id="connText">Offline</span>
+  </span>
+
+  <span class="field">
+    <label for="ip">IP</label>
+    <input type="text" id="ip" value="192.168.4.1" spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="decimal">
+  </span>
+  <span class="field">
+    <label for="pass">Пароль</label>
+    <input type="password" id="pass" value="12345678" spellcheck="false" autocomplete="off">
+  </span>
+  <button class="btn" id="connectBtn">Подключить</button>
+
+  <button class="btn ghost" id="runBtn"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>Запуск</button>
+  <button class="btn ghost" id="sendBtn">Отправить</button>
+  <button class="btn ghost" id="saveBtn">main.py</button>
+
+  <span class="spacer"></span>
+
+  <button class="btn ghost" id="exampleBtn">Пример</button>
+  <button class="btn ghost" id="randomBtn">Случайный</button>
+  <button class="btn ghost" id="resetBtn">Сброс</button>
+  <button class="btn ghost" id="exportBtn">Экспорт .py</button>
+  <button class="btn ghost" id="exportBlocksBtn">Экспорт JSON</button>
+</header>
+
+<!-- ============ Панель настроек ============ -->
+<details class="settings" id="settingsPanel">
+  <summary>Настройки</summary>
+  <div class="settings-grid">
+    <div class="set-row"><span>Шрифт кода</span><input type="range" id="fontSize" min="10" max="24" step="1" value="13"><output id="fontSizeOut">13</output></div>
+    <div class="set-row"><span>Масштаб UI</span><input type="range" id="uiScale" min="80" max="140" step="5" value="100"><output id="uiScaleOut">100%</output></div>
+    <div class="set-row"><span>Масштаб блоков</span><input type="range" id="blockScale" min="80" max="140" step="5" value="100"><output id="blockScaleOut">100%</output></div>
+    <div class="set-row"><span>Табуляция</span>
+      <select id="tabSize"><option value="2">2 пробела</option><option value="4" selected>4 пробела</option><option value="8">8 пробелов</option></select>
+    </div>
+    <div class="set-row"><span>Скорость симуляции</span><input type="number" id="simSpeed" min="1" max="20" step="1" value="1"><output>x</output></div>
+    <div class="set-row"><span>Акцентный цвет</span><input type="color" id="accent" value="#4a88c7"></div>
+    <div class="set-row"><span>Экранная клавиатура</span><input type="checkbox" id="kbToggle"></div>
+    <div class="set-row"><span>Номера строк</span><input type="checkbox" id="lineNums" checked></div>
+    <div class="set-row"><span>Перенос строк</span><input type="checkbox" id="wrapToggle"></div>
+    <div class="set-row"><span>Сетка блоков</span><input type="checkbox" id="gridToggle" checked></div>
+    <div class="set-row"><span>Автопрокрутка</span><input type="checkbox" id="autoScroll" checked></div>
+  </div>
+</details>
+
+<div class="app">
+<main>
+
+<!-- ============ Палитра ============ -->
+<aside class="left">
+  <div class="panel-title">
+    <span id="paletteTitle">Быстрые вставки</span>
+    <span class="badge" id="targetBadge">в корень</span>
+  </div>
+  <div id="paletteList"></div>
+</aside>
+
+<section class="center">
+  <div class="modebar">
+    <div class="tabs">
+      <button class="tab active" id="codeTab"><svg viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>Код</button>
+      <button class="tab" id="blockTab"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/><path d="M7 10v4h10"/></svg>Блоки</button>
+    </div>
+    <span class="filechip">main.py</span>
+    <span class="badge" id="sourceBadge">источник: блоки</span>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="formatBtn">Формат</button>
+    <button class="btn ghost" id="copyBtn">Копировать</button>
+  </div>
+  <div class="editor-wrap" id="editorWrap">
+    <div class="gutter" id="gutter"></div>
+    <div class="code-area" id="codeArea">
+      <pre id="highlight"></pre>
+      <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    </div>
+  </div>
+  <div class="block-canvas" id="blockCanvas">
+    <div class="block-list" id="blockRoot"></div>
+    <div class="drop-hint" style="margin-top:.8rem">Перетаскивайте блоки кнопками ↑ ↓ или добавляйте из палитры. Контейнеры имеют кнопку «+ внутрь».</div>
+  </div>
+</section>
+
+<aside class="right">
+  <div class="pinout">
+    <div class="panel-title"><span>Распиновка NodeMCU</span><span class="badge">клик = вставить</span></div>
+    <div id="pinoutSvg"></div>
+    <div class="legend">
+      <span><i style="background:#6897bb"></i>GPIO</span>
+      <span><i style="background:#c75450"></i>питание</span>
+      <span><i style="background:#808080"></i>GND</span>
+      <span><i style="background:#e8bf6a"></i>boot</span>
+      <span><i style="background:#9876aa"></i>flash</span>
+    </div>
+    <div class="pin-info" id="pinInfo"><b>Выберите пин</b><br>Обращение в коде по надписям на плате: <code>D1</code>, <code>A0</code>. Константы D0–D8 уже определены в шапке программы.</div>
+  </div>
+  <div class="virtual">
+    <div class="panel-title"><span>Виртуальная плата</span><span class="badge" id="simBadge">idle</span></div>
+    <div class="led-row">
+      <div class="led" id="led"><div class="led-glow"></div></div>
+      <div style="flex:1">
+        <div style="font-size:.76rem;color:var(--text-dim)">LED D1 · яркость <b id="ledVal" style="color:var(--text-bright)">0</b></div>
+        <div class="meter"><i id="ledMeter"></i></div>
+      </div>
+    </div>
+    <div class="ctl" style="margin:.4rem 0">Потенциометр A0 <input type="range" id="pot" min="0" max="1023" value="512" style="flex:1"><output id="potOut">512</output></div>
+    <div class="meter"><i id="adcMeter"></i></div>
+    <div class="pin-states" id="pinStates"></div>
+  </div>
+</aside>
+
+</main>
+
+<section class="terminal">
+<div class="term-head">
+<span>Терминал</span>
+<span class="badge" id="termMode">REPL / Sim</span>
+<div class="spacer"></div>
+<button class="btn ghost" id="termClear">Очистить</button>
+<button class="btn ghost" id="termCopy">Копировать</button>
+<button class="btn ghost" id="stopBtn">Стоп</button>
+</div>
+<div class="term-out" id="termOut"></div>
+<div class="term-input"><span>&gt;&gt;&gt;</span><input id="termInput" placeholder="Команда REPL или Python-выражение…" spellcheck="false"></div>
+</section>
+
+<section class="keyboard" id="keyboard">
+<div class="kb-tabs" id="kbTabs"></div>
+<div class="kb-grid" id="kbGrid"></div>
+</section>
+
+<footer class="statusbar">
+<span>Режим: <b id="stMode">Код</b></span>
+<span>Ln <b id="stLn">1</b>, Col <b id="stCol">1</b></span>
+<span>Симуляция: <b id="stSim">остановлена</b></span>
+<span>Подключение: <b id="stConn">нет</b></span>
+<span class="spacer"></span>
+<span>Ctrl+Enter — запуск · Ctrl+S — main.py · Tab — отступ</span>
+</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const state={mode:"code",source:"blocks",dirty:false,connected:false,auth:false,ws:null,simRunning:false,simToken:0,steps:0,target:null,blocks:[],settings:{}};
+const PINS={D0:16,D1:5,D2:4,D3:0,D4:2,D5:14,D6:12,D7:13,D8:15,A0:0};
+const DEFAULT_CODE=`from machine import Pin, PWM, ADC
+import time
+
+# Обращение к пинам по надписям на плате NodeMCU
+D0=16; D1=5; D2=4; D3=0; D4=2; D5=14; D6=12; D7=13; D8=15; A0=0
+
+val = ADC(0).read()
+led = PWM(Pin(D1), freq=1000)
+
+while True:
+    val = ADC(0).read()
+    led.duty(val)
+    print("A0 =", val)
+    time.sleep_ms(50)
+`;
+const ICONS={
+start:'<svg viewBox="0 0 24 24"><path d="M5 4l14 8-14 8z"/></svg>',
+pin:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 2v5M14 2v5M10 17v5M14 17v5M2 10h5M2 14h5M17 10h5M17 14h5"/></svg>',
+pwm:'<svg viewBox="0 0 24 24"><path d="M2 12h4V6h5v12h5V6h6"/></svg>',
+read:'<svg viewBox="0 0 24 24"><path d="M4 18V6M4 18h16"/><path d="M7 14l4-5 3 3 5-7"/></svg>',
+print:'<svg viewBox="0 0 24 24"><path d="M4 5h16v10H4zM8 15v4h8v-4M8 9h8M8 12h5"/></svg>',
+wait:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+loop:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>',
+for:'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="18" cy="12" r="2"/></svg>',
+if:'<svg viewBox="0 0 24 24"><path d="M12 3v6M12 9l-6 6v6M12 9l6 6v6"/></svg>',
+math:'<svg viewBox="0 0 24 24"><path d="M5 7h6M8 4v6M5 17h6M14 5l5 5M19 5l-5 5M14 17h5"/></svg>',
+var:'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/></svg>',
+up:'<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+down:'<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+del:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
+dup:'<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/></svg>',
+plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
+};
+const CATS={start:"#a9b7c6",pin:"#6897bb",logic:"#cc7832",loop:"#9876aa",math:"#6a8759",text:"#e8bf6a",time:"#4a88c7"};
+const BLOCK_DEFS=[
+{type:"read",cat:"pin",title:"Читать A0",desc:"ADC → переменная",fields:[{k:"var",t:"text",v:"val"}],gen:b=>`${b.var} = ADC(0).read()`},
+{type:"pwm",cat:"pin",title:"PWM светодиод",desc:"Pin + частота",fields:[{k:"var",t:"text",v:"led"},{k:"pin",t:"pin",v:"D1"},{k:"freq",t:"num",v:1000}],gen:b=>`${b.var} = PWM(Pin(${b.pin}), freq=${b.freq})`},
+{type:"write",cat:"pin",title:"Цифровой пин",desc:"HIGH / LOW",fields:[{k:"pin",t:"pin",v:"D1"},{k:"val",t:"sel",v:"1",opts:["1","0"]}],gen:b=>`Pin(${b.pin}, Pin.OUT).value(${b.val})`},
+{type:"duty",cat:"pin",title:"Яркость PWM",desc:"duty 0…1023",fields:[{k:"var",t:"text",v:"led"},{k:"val",t:"text",v:"val"}],gen:b=>`${b.var}.duty(${b.val})`},
+{type:"print",cat:"text",title:"Печать",desc:"в терминал",fields:[{k:"expr",t:"text",v:'"A0 =", val'}],gen:b=>`print(${b.expr})`},
+{type:"wait",cat:"time",title:"Пауза",desc:"sleep_ms",fields:[{k:"ms",t:"num",v:50}],gen:b=>`time.sleep_ms(${b.ms})`},
+{type:"assign",cat:"math",title:"Переменная",desc:"присвоить",fields:[{k:"var",t:"text",v:"x"},{k:"expr",t:"text",v:"0"}],gen:b=>`${b.var} = ${b.expr}`},
+{type:"repeat",cat:"loop",title:"Повторять всегда",desc:"while True",container:true,fields:[],gen:()=>"while True:"},
+{type:"for",cat:"loop",title:"Цикл for",desc:"range(n)",container:true,fields:[{k:"var",t:"text",v:"i"},{k:"n",t:"num",v:10}],gen:b=>`for ${b.var} in range(${b.n}):`},
+{type:"if",cat:"logic",title:"Если",desc:"условие",container:true,fields:[{k:"cond",t:"text",v:"val < 500"}],gen:b=>`if ${b.cond}:`}
+];
+function uid(){return Math.random().toString(36).slice(2,9)}
+function makeBlock(type){const d=BLOCK_DEFS.find(x=>x.type===type);const b={id:uid(),type};d.fields.forEach(f=>b[f.k]=f.v);if(d.container)b.children=[];return b}
+function defaultBlocks(){const root=[makeBlock("read"),makeBlock("pwm")];const rep=makeBlock("repeat");rep.children=[makeBlock("read"),makeBlock("duty"),makeBlock("print"),makeBlock("wait")];root.push(rep);return root}
+function header(){return `from machine import Pin, PWM, ADC
+import time
+
+# Обращение к пинам по надписям на плате NodeMCU
+D0=16; D1=5; D2=4; D3=0; D4=2; D5=14; D6=12; D7=13; D8=15; A0=0
+
+`}
+function genBlocks(list,ind=0){let out="";for(const b of list){const d=BLOCK_DEFS.find(x=>x.type===b.type);const line=d.gen(b);out+=" ".repeat(ind)+line+"\n";if(d.container){out+=b.children&&b.children.length?genBlocks(b.children,ind+4):" ".repeat(ind+4)+"pass\n"}}return out}
+function genCode(){return header()+genBlocks(state.blocks)}
+function toast(msg){const t=document.createElement("div");t.textContent=msg;$("toast").appendChild(t);setTimeout(()=>t.remove(),3200)}
+function log(type,text){const out=$("termOut");const line=document.createElement("div");line.className="term-line "+type;const time=new Date().toLocaleTimeString("ru-RU",{hour12:false});line.innerHTML=`<span class="term-time">${time}</span><span class="term-text">${esc(String(text))}</span>`;out.appendChild(line);if($("autoScroll").checked)out.scrollTop=out.scrollHeight}
+let rawEl=null,rawBuf="",rawTimer=null;
+function rawFlush(){if(rawTimer){clearTimeout(rawTimer);rawTimer=null}if(rawEl&&rawBuf){rawEl.innerHTML=`<span class="term-text">${esc(rawBuf)}</span>`;rawBuf=""}if($("autoScroll").checked){const o=$("termOut");o.scrollTop=o.scrollHeight}}
+function raw(text){const out=$("termOut");const parts=String(text).replace(/\r\n/g,"\n").replace(/\r/g,"\n").split("\n");for(let i=0;i<parts.length;i++){if(i>0){rawFlush();rawEl=null}if(parts[i]){if(!rawEl){rawEl=document.createElement("div");rawEl.className="term-line raw";rawEl.innerHTML='<span class="term-text"></span>';out.appendChild(rawEl)}rawBuf+=parts[i]}}if(rawEl)rawEl.innerHTML=`<span class="term-text">${esc(rawBuf)}</span>`;if(rawTimer)clearTimeout(rawTimer);rawTimer=setTimeout(rawFlush,150);if($("autoScroll").checked)out.scrollTop=out.scrollHeight}
+function setMode(mode){state.mode=mode;$("codeTab").classList.toggle("active",mode==="code");$("blockTab").classList.toggle("active",mode==="blocks");$("editorWrap").style.display=mode==="code"?"grid":"none";$("blockCanvas").style.display=mode==="blocks"?"block":"none";$("paletteTitle").textContent=mode==="blocks"?"Блоки":"Быстрые вставки";$("stMode").textContent=mode==="code"?"Код":"Блоки";renderPalette();if(mode==="blocks")renderBlocks()}
+function setSource(src){state.source=src;state.dirty=src==="code";$("sourceBadge").textContent="источник: "+(src==="blocks"?"блоки":"код");$("sourceBadge").classList.toggle("dirty",state.dirty)}
+function syncFromBlocks(){if(state.source==="blocks"||state.mode==="blocks"){const code=genCode();$("editor").value=code;updateEditor();setSource("blocks")}}
+function updateEditor(){const code=$("editor").value;highlight(code);updateGutter();updateCursor()}
+function highlight(code){const re=/(#[^\n]*)|('''[\s\S]*?'''|"""[\s\S]*?"""|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|\b(from|import|as|def|return|if|elif|else|while|for|in|break|continue|pass|and|or|not|with|try|except|finally|class|lambda|global|nonlocal|yield|raise|del|assert|is)\b|\b(True|False|None)\b|\b(\d+\.?\d*)\b|\b([A-Za-z_]\w*)(?=\s*\()|\b(D[0-8]|A0|Pin|PWM|ADC|machine|time|self)\b/g;let out="",last=0,m;while((m=re.exec(code))){out+=esc(code.slice(last,m.index));const cls=m[1]?"tok-c":m[2]?"tok-s":m[3]?"tok-k":m[4]?"tok-v":m[5]?"tok-n":m[6]?"tok-f":"tok-b";out+=`<span class="${cls}">${esc(m[0])}</span>`;last=m.index+m[0].length}out+=esc(code.slice(last));$("highlight").innerHTML=out+"\n"}
+function updateGutter(){const lines=$("editor").value.split("\n").length;const g=$("gutter");if(!$("lineNums").checked){g.style.display="none";return}g.style.display="block";let html="";const cur=$("editor").value.slice(0,$("editor").selectionStart).split("\n").length;for(let i=1;i<=lines;i++)html+=`<div class="${i===cur?"active":""}">${i}</div>`;g.innerHTML=html;g.scrollTop=$("codeArea").scrollTop}
+function updateCursor(){const pos=$("editor").selectionStart;const before=$("editor").value.slice(0,pos);const ln=before.split("\n").length;const col=pos-before.lastIndexOf("\n");$("stLn").textContent=ln;$("stCol").textContent=col}
+function insertText(text){const ed=$("editor");ed.focus();const start=ed.selectionStart,end=ed.selectionEnd;ed.setRangeText(text,start,end,"end");setSource("code");updateEditor()}
+function renderPalette(){const list=$("paletteList");list.innerHTML="";if(state.mode==="code"){const snippets=[["ADC(0).read()","Читать A0"],["PWM(Pin(D1), freq=1000)","PWM D1"],["led.duty(val)","Яркость"],["time.sleep_ms(50)","Пауза 50 мс"],['print("A0 =", val)',"Печать"],["Pin(D1, Pin.OUT).value(1)","D1 HIGH"]];snippets.forEach(([code,label])=>{const b=document.createElement("button");b.className="palette-block";b.style.setProperty("--cat",CATS.pin);b.innerHTML=`${ICONS.pin}<span>${label}<small>${esc(code)}</small></span>`;b.onclick=()=>insertText(code);list.appendChild(b)});return}
+const groups={pin:"Пины и датчики",text:"Текст",time:"Время",math:"Переменные",loop:"Циклы",logic:"Логика"};for(const cat in groups){const wrap=document.createElement("div");wrap.className="cat";wrap.innerHTML=`<h3 style="color:${CATS[cat]}">${ICONS[cat==="pin"?"pin":cat==="text"?"print":cat==="time"?"wait":cat==="math"?"math":cat==="loop"?"loop":"if"]}${groups[cat]}</h3>`;BLOCK_DEFS.filter(d=>d.cat===cat).forEach(d=>{const b=document.createElement("button");b.className="palette-block";b.style.setProperty("--cat",CATS[d.cat]);b.innerHTML=`${ICONS[d.type==="read"?"read":d.type==="pwm"?"pwm":d.type==="write"?"pin":d.type==="duty"?"pwm":d.type]}<span>${d.title}<small>${d.desc}</small></span>`;b.onclick=()=>addBlock(d.type);wrap.appendChild(b)});list.appendChild(wrap)}}
+function addBlock(type){const b=makeBlock(type);if(state.target){const t=findBlock(state.blocks,state.target);if(t&&t.children)t.children.push(b);else state.blocks.push(b)}else state.blocks.push(b);syncFromBlocks();renderBlocks();toast("Блок добавлен")}
+function findBlock(list,id){for(const b of list){if(b.id===id)return b;if(b.children){const f=findBlock(b.children,id);if(f)return f}}return null}
+function findParent(list,id){for(const b of list){if(b.children){if(b.children.some(c=>c.id===id))return b.children;const f=findParent(b.children,id);if(f)return f}}return list===state.blocks?state.blocks:null}
+function removeBlock(id){const parent=findParent(state.blocks,id)||state.blocks;const i=parent.findIndex(b=>b.id===id);if(i>=0)parent.splice(i,1);if(state.target===id)state.target=null;syncFromBlocks();renderBlocks()}
+function moveBlock(id,dir){const parent=findParent(state.blocks,id)||state.blocks;const i=parent.findIndex(b=>b.id===id);const j=i+dir;if(i<0||j<0||j>=parent.length)return;[parent[i],parent[j]]=[parent[j],parent[i]];syncFromBlocks();renderBlocks()}
+function dupBlock(id){const parent=findParent(state.blocks,id)||state.blocks;const i=parent.findIndex(b=>b.id===id);if(i<0)return;const copy=JSON.parse(JSON.stringify(parent[i]));copy.id=uid();if(copy.children)copy.children.forEach(c=>c.id=uid());parent.splice(i+1,0,copy);syncFromBlocks();renderBlocks()}
+function renderBlocks(){const root=$("blockRoot");root.innerHTML="";renderList(state.blocks,root);$("targetBadge").textContent=state.target?"внутрь блока":"в корень";$("blockCanvas").classList.toggle("nogrid",!$("gridToggle").checked)}
+function renderList(list,container){list.forEach(b=>{const d=BLOCK_DEFS.find(x=>x.type===b.type);const el=document.createElement("div");el.className="block";el.style.setProperty("--cat",CATS[d.cat]);const head=document.createElement("div");head.className="block-head";head.innerHTML=`${ICONS[b.type==="read"?"read":b.type==="pwm"?"pwm":b.type==="write"?"pin":b.type==="duty"?"pwm":b.type]}<span class="block-title">${d.title}</span>`;const fields=document.createElement("div");fields.className="block-fields";d.fields.forEach(f=>{let inp;if(f.t==="sel"||f.t==="pin"){inp=document.createElement("select");const opts=f.t==="pin"?Object.keys(PINS).filter(p=>p!=="A0"||b.type==="read"):f.opts;opts.forEach(o=>{const op=document.createElement("option");op.value=o;op.textContent=o;inp.appendChild(op)});inp.value=b[f.k]}else{inp=document.createElement("input");inp.type=f.t==="num"?"number":"text";inp.value=b[f.k]}inp.onchange=()=>{b[f.k]=inp.value;syncFromBlocks()};fields.appendChild(inp)});head.appendChild(fields);const actions=document.createElement("div");actions.className="block-actions";[["up",()=>moveBlock(b.id,-1)],["down",()=>moveBlock(b.id,1)],["dup",()=>dupBlock(b.id)],["del",()=>removeBlock(b.id)]].forEach(([icon,fn])=>{const btn=document.createElement("button");btn.className="icon-btn";btn.innerHTML=ICONS[icon];btn.title=icon;btn.onclick=fn;actions.appendChild(btn)});head.appendChild(actions);el.appendChild(head);if(d.container){const body=document.createElement("div");body.className="block-body";const childList=document.createElement("div");childList.className="block-list";renderList(b.children||[],childList);body.appendChild(childList);const add=document.createElement("button");add.className="add-child";add.innerHTML=ICONS.plus+" внутрь";add.onclick=()=>{state.target=b.id;renderBlocks();toast("Новые блоки добавляются внутрь этого блока")};body.appendChild(add);el.appendChild(body)}container.appendChild(el)})}
+const PIN_LEFT=[["A0","ADC","adc"],["GND","земля","gnd"],["VV","резерв","flash"],["S3","GPIO10","flash"],["S2","GPIO9","flash"],["S1","GPIO8","flash"],["SC","GPIO7","flash"],["S0","GPIO6","flash"],["SK","GPIO5","flash"],["GND","земля","gnd"],["3V3","3.3 В","pwr"],["EN","enable","ctrl"],["RST","reset","ctrl"],["GND","земля","gnd"],["Vin","5 В","pwr"]];
+const PIN_RIGHT=[["D0","GPIO16","gpio"],["D1","GPIO5","gpio"],["D2","GPIO4","gpio"],["D3","GPIO0","boot"],["D4","GPIO2","boot"],["3V3","3.3 В","pwr"],["GND","земля","gnd"],["D5","GPIO14","gpio"],["D6","GPIO12","gpio"],["D7","GPIO13","gpio"],["D8","GPIO15","boot"],["RX","GPIO3","uart"],["TX","GPIO1","uart"],["GND","земля","gnd"],["3V3","3.3 В","pwr"]];
+const PIN_COLORS={gpio:"#6897bb",pwr:"#c75450",gnd:"#808080",boot:"#e8bf6a",flash:"#9876aa",uart:"#4a88c7",adc:"#6a8759",ctrl:"#a9b7c6"};
+const PIN_INFO={D0:"GPIO16, без ШИМ, wake-from-sleep",D1:"GPIO5, безопасный ШИМ, рекомендуется для LED",D2:"GPIO4, безопасный ШИМ",D3:"GPIO0, boot-пин, подтяжка вверх",D4:"GPIO2, boot-пин, встроенный LED на части плат",D5:"GPIO14, SPI SCK, безопасный",D6:"GPIO12, SPI MISO",D7:"GPIO13, SPI MOSI",D8:"GPIO15, boot-пин, подтяжка вниз",A0:"ADC, 0–3.3 В на NodeMCU, только чтение",RX:"GPIO3, UART RX — не занимать при прошивке",TX:"GPIO1, UART TX — не занимать при прошивке","3V3":"Выход 3.3 В, питание датчиков",GND:"Общий провод",Vin:"5 В от USB",EN:"Включение чипа",RST:"Сброс"};
+function renderPinout(){const W=300,H=340,bx=70,bw=160,by=20,bh=300;let svg=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="10" fill="#232527" stroke="#5a5d5f"/><rect x="${bx+35}" y="${by+10}" width="90" height="70" rx="6" fill="#3c3f41" stroke="#6a6d6f"/><text x="${bx+80}" y="${by+40}" text-anchor="middle" font-family="monospace" font-size="9" fill="#dfe1e5">ESP-12E</text><text x="${bx+80}" y="${by+55}" text-anchor="middle" font-family="monospace" font-size="6" fill="#808080">Wi-Fi 802.11</text><rect x="${bx+55}" y="${by+bh-34}" width="50" height="26" rx="4" fill="#313335" stroke="#6a6d6f"/><text x="${bx+80}" y="${by+bh-18}" text-anchor="middle" font-family="monospace" font-size="6" fill="#808080">USB-UART</text><text x="${bx+80}" y="${by+110}" text-anchor="middle" font-family="monospace" font-size="6" fill="#6897bb">3V3 logic</text><text x="${bx+80}" y="${by+122}" text-anchor="middle" font-family="monospace" font-size="6" fill="#6a8759">ADC 0–3.3V</text><text x="${bx+80}" y="${by+134}" text-anchor="middle" font-family="monospace" font-size="6" fill="#e8bf6a">PWM 0–1023</text>`;
+const step=(bh-20)/15;PIN_LEFT.forEach((p,i)=>{const y=by+12+i*step;svg+=pinGroup(p,bx-58,y,56,12,"left")});PIN_RIGHT.forEach((p,i)=>{const y=by+12+i*step;svg+=pinGroup(p,bx+bw+2,y,56,12,"right")});svg+="</svg>";$("pinoutSvg").innerHTML=svg;$("pinoutSvg").querySelectorAll(".pin").forEach(g=>{g.onclick=()=>{const name=g.dataset.name;insertText(name);$("pinInfo").innerHTML=`<b>${name}</b> · ${PIN_INFO[name]||""}${["D3","D4","D8","RX","TX"].includes(name)?'<br><span class="warn">Осторожно: boot/UART.</span>':""}${g.dataset.kind==="flash"?'<br><span class="warn">SPI flash — не использовать.</span>':""}`}})}
+function pinGroup(p,x,y,w,h,side){const color=PIN_COLORS[p[2]]||"#6897bb";const tx=side==="left"?x+w-4:x+4;const anchor=side==="left"?"end":"start";return `<g class="pin" data-name="${p[0]}" data-kind="${p[2]}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${color}" opacity=".85"/><text x="${tx}" y="${y+8}" text-anchor="${anchor}">${p[0]}</text><text class="sub" x="${tx}" y="${y+11}" text-anchor="${anchor}">${p[1]}</text></g>`}
+const virtual={led:0,pot:512,pins:{}};
+function updateVirtual(){$("led").style.setProperty("--led-op",virtual.led/1023);$("led").style.setProperty("--led-color","#c75450");$("ledVal").textContent=Math.round(virtual.led);$("ledMeter").style.width=(virtual.led/1023*100)+"%";$("potOut").textContent=virtual.pot;$("adcMeter").style.width=(virtual.pot/1023*100)+"%";const ps=$("pinStates");ps.innerHTML="";["D0","D1","D2","D3","D4","D5","D6","D7","D8"].forEach(p=>{const v=virtual.pins[p]||0;const d=document.createElement("div");d.className="pin-state"+(v?" high":"");d.textContent=p+":"+(v?"H":"L");ps.appendChild(d)})}
+$("pot").oninput=e=>{virtual.pot=+e.target.value;updateVirtual()};
+function makePin(gpio,mode){const name=Object.keys(PINS).find(k=>PINS[k]===gpio)||("GPIO"+gpio);const obj={gpio,mode,_v:0,value(v){if(v===undefined)return this._v;this._v=v?1:0;virtual.pins[name]=this._v;updateVirtual();return this._v},on(){this.value(1)},off(){this.value(0)}};return obj}
+function makePWM(pin,freq){const name=Object.keys(PINS).find(k=>PINS[k]===pin.gpio)||"D1";const obj={pin,freq,duty(v){if(v===undefined)return virtual.led;virtual.led=Math.max(0,Math.min(1023,+v||0));virtual.pins[name]=virtual.led>0?1:0;updateVirtual();return virtual.led},deinit(){virtual.led=0;updateVirtual()}};return obj}
+function makeADC(ch){return {ch,read(){return virtual.pot}}}
+const env={...PINS,Pin:Object.assign(function(gpio,mode){return makePin(gpio,mode)},{OUT:1,IN:0,PULL_UP:2}),PWM:function(pin,freq){return makePWM(pin,freq)},ADC:makeADC,time:{sleep_ms(){},sleep(){}},print(...args){log("out",args.map(fmt).join(" "))},range(...a){let s=0,e=0,st=1;if(a.length===1)e=a[0];else if(a.length===2){s=a[0];e=a[1]}else{s=a[0];e=a[1];st=a[2]}const r=[];for(let i=s;st>0?i<e:i>e;i+=st)r.push(i);return r},len:x=>x.length,str:fmt,int:x=>parseInt(x),float:x=>parseFloat(x),abs:Math.abs,min:Math.min,max:Math.max,True:true,False:false,None:null};
+function fmt(v){if(v===true)return"True";if(v===false)return"False";if(v===null)return"None";if(typeof v==="string")return v;if(Array.isArray(v))return"["+v.map(fmt).join(", ")+"]";return String(v)}
+function tokenize(s){const tokens=[];const re=/\s+|(\d+\.?\d*)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|([A-Za-z_]\w*)|(==|!=|<=|>=|\/\/|\*\*|[+\-*\/%<>=(),.\[\]:])/g;let m;while((m=re.exec(s))){if(m[0].trim()==="")continue;if(m[1])tokens.push({t:"num",v:+m[1]});else if(m[2])tokens.push({t:"str",v:m[2].slice(1,-1).replace(/\\n/g,"\n").replace(/\\t/g,"\t").replace(/\\'/g,"'").replace(/\\"/g,'"')});else if(m[3])tokens.push({t:"id",v:m[3]});else tokens.push({t:"op",v:m[4]})}return tokens}
+function parseExpr(s){const tk=tokenize(s);let i=0;const peek=()=>tk[i];const eat=v=>{if(tk[i]&&tk[i].v===v){i++;return true}return false};
+const prec={"or":1,"and":2,"==":3,"!=":3,"<":3,">":3,"<=":3,">=":3,"+":4,"-":4,"*":5,"/":5,"//":5,"%":5,"**":6};
+function primary(){const t=peek();if(!t)throw new Error("Пустое выражение");if(t.t==="num"){i++;return t.v}if(t.t==="str"){i++;return t.v}if(t.t==="id"){i++;if(t.v==="True")return true;if(t.v==="False")return false;if(t.v==="None")return null;if(t.v==="not"){return !primary()}if(t.v in env)return env[t.v];throw new Error("Неизвестно: "+t.v)}if(eat("(")){const v=expr(0);eat(")");return v}if(eat("[")){const arr=[];if(!eat("]")){do{arr.push(expr(0))}while(eat(","));eat("]")}return arr}if(eat("-"))return -primary();throw new Error("Неожиданно: "+t.v)}
+function postfix(){let v=primary(),recv;while(true){if(eat(".")){const name=tk[i++].v;recv=v;v=v[name]}else if(eat("(")){const args=[],kw={};if(!eat(")")){do{if(tk[i]&&tk[i].t==="id"&&tk[i+1]&&tk[i+1].v==="="){const k=tk[i].v;i+=2;kw[k]=expr(0)}else args.push(expr(0))}while(eat(","));eat(")")}if(typeof v!=="function")throw new Error("Не функция");const fa=Object.keys(kw).length?args.concat([kw]):args;v=recv===undefined?v(...fa):v.apply(recv,fa);recv=undefined}else if(eat("[")){const idx=expr(0);eat("]");recv=v;v=v[idx]}else break}return v}
+function expr(min){let left=postfix();while(true){const t=peek();if(!t||t.t!=="op"&&t.t!=="id")break;const op=t.v;if(!(op in prec)||prec[op]<min)break;i++;const right=expr(prec[op]+1);switch(op){case"+":left=left+right;break;case"-":left=left-right;break;case"*":left=left*right;break;case"/":left=left/right;break;case"//":left=Math.floor(left/right);break;case"%":left=left%right;break;case"**":left=Math.pow(left,right);break;case"==":left=left===right;break;case"!=":left=left!==right;break;case"<":left=left<right;break;case">":left=left>right;break;case"<=":left=left<=right;break;case">=":left=left>=right;break;case"and":left=left&&right;break;case"or":left=left||right;break}}return left}
+const result=expr(0);if(i<tk.length)throw new Error("Лишнее: "+tk[i].v);return result}
+function findAssign(s){let depth=0,q=null;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c===q&&s[i-1]!=="\\")q=null;continue}if(c==="'"||c==='"'){q=c;continue}if(c==="("||c==="[")depth++;if(c===")"||c==="]")depth--;if(depth===0&&c==="="&&s[i+1]!=="="&&s[i-1]!=="="&&s[i-1]!=="<"&&s[i-1]!=="!"&&s[i-1]!=="+"&&s[i-1]!=="-"&&s[i-1]!=="*"&&s[i-1]!=="/")return i}return -1}
+function splitStatements(s){const out=[];let depth=0,q=null,cur="";for(let i=0;i<s.length;i++){const c=s[i];if(q){cur+=c;if(c===q&&s[i-1]!=="\\")q=null;continue}if(c==="'"||c==='"'){q=c;cur+=c;continue}if(c==="("||c==="[")depth++;else if(c===")"||c==="]")depth--;if(c===";"&&depth===0){out.push(cur);cur="";continue}cur+=c}out.push(cur);return out.map(x=>x.trim()).filter(Boolean)}
+function stripComment(s){let q=null;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c===q&&s[i-1]!=="\\")q=null;continue}if(c==="'"||c==='"'){q=c;continue}if(c==="#")return s.slice(0,i)}return s}
+function parseLines(code){const raw=code.split("\n").map((text,i)=>({text:stripComment(text),no:i+1})).filter(l=>l.text.trim());const lines=[];for(const l of raw){const ind=l.text.match(/^\s*/)[0].replace(/\t/g," ").length;for(const st of splitStatements(l.text.trim()))lines.push({text:st,indent:ind,no:l.no})}const root=[];const stack=[{indent:-1,children:root}];for(const l of lines){const node={text:l.text,indent:l.indent,no:l.no,children:[]};while(stack.length>1&&l.indent<=stack[stack.length-1].indent)stack.pop();stack[stack.length-1].children.push(node);stack.push(node)}return root}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function execNodes(nodes,token){for(let i=0;i<nodes.length;i++){if(token!==state.simToken)throw{stop:true};if(++state.steps>20000)throw new Error("Лимит шагов");const n=nodes[i];const t=n.text;
+if(t.startsWith("import ")||t.startsWith("from "))continue;
+if(t==="pass")continue;
+if(t==="break")throw{sig:"break"};if(t==="continue")throw{sig:"continue"};
+if(t.startsWith("if ")){const branches=[{cond:t.slice(3).replace(/:$/,""),body:n.children}];let j=i+1;while(j<nodes.length){const s=nodes[j].text;if(s.startsWith("elif ")){branches.push({cond:s.slice(5).replace(/:$/,""),body:nodes[j].children});j++}else if(s==="else:"){branches.push({cond:null,body:nodes[j].children});j++;break}else break}for(const b of branches){if(b.cond===null||parseExpr(b.cond)){await execNodes(b.body,token);break}}i=j-1;continue}
+if(t.startsWith("while ")){const cond=t.slice(6).replace(/:$/,"");let guard=0;while(parseExpr(cond)){if(token!==state.simToken)throw{stop:true};if(++guard>1000){log("warn","Цикл остановлен: 1000 итераций");break}try{await execNodes(n.children,token)}catch(e){if(e.sig==="break")break;if(e.sig==="continue")continue;throw e}await sleep(1)}continue}
+const fm=t.match(/^for\s+(\w+)\s+in\s+(.+):$/);if(fm){const arr=parseExpr(fm[2]);for(const v of arr){if(token!==state.simToken)throw{stop:true};env[fm[1]]=v;try{await execNodes(n.children,token)}catch(e){if(e.sig==="break")break;if(e.sig==="continue")continue;throw e}await sleep(1)}continue}
+const sm=t.match(/^(?:time\.)?sleep_ms\((.+)\)$/);if(sm){await sleep(parseExpr(sm[1])/+ $("simSpeed").value);await sleep(0);continue}
+const ss=t.match(/^time\.sleep\((.+)\)$/);if(ss){await sleep(parseExpr(ss[1])*1000/$("simSpeed").value);continue}
+const ai=findAssign(t);if(ai>0){const left=t.slice(0,ai).trim();const right=t.slice(ai+1).trim();if(/^\w+$/.test(left)){env[left]=parseExpr(right);continue}}
+parseExpr(t);await sleep(0)}}
+async function runSim(){if(state.simRunning){stopSim();return}const code=$("editor").value;state.simRunning=true;state.simToken++;state.steps=0;const token=state.simToken;$("runBtn").innerHTML='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg>Стоп';$("simBadge").textContent="run";$("stSim").textContent="выполняется";log("info","Симуляция запущена");try{await execNodes(parseLines(code),token);log("ok","Симуляция завершена")}catch(e){if(e&&e.stop)log("warn","Симуляция остановлена");else if(e&&e.sig)log("warn","Сигнал вне цикла: "+e.sig);else log("err","Ошибка: "+(e.message||e))}finally{state.simRunning=false;$("runBtn").innerHTML='<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>Запуск';$("simBadge").textContent="idle";$("stSim").textContent="остановлена"}}
+function stopSim(){state.simToken++;state.simRunning=false}
+function connect(){if(state.connected){disconnect();return}const ip=$("ip").value.trim();const pass=$("pass").value;let ws;try{ws=new WebSocket("ws://"+ip+":8266")}catch(e){log("err","Неверный адрес");return}state.ws=ws;state.auth=false;state.rxBuf="";state.rxBase=0;state.rxMark=0;state.rawQ="";state.rawT=null;$("connDot").className="dot warn";$("connText").textContent="Connecting";log("info","Подключение к ws://"+ip+":8266");ws.onopen=()=>{setTimeout(()=>{if(!state.auth&&pass){ws.send(pass+"\r");state.auth=true}},500)};ws.onmessage=e=>{const d=typeof e.data==="string"?e.data:"";if(!state.auth&&/password/i.test(d)){ws.send(pass+"\r");state.auth=true;return}rxAppend(d);rawQ(d);if(d.includes(">>>")){state.connected=true;$("connDot").className="dot on";$("connText").textContent="Connected";$("stConn").textContent=ip;$("connectBtn").textContent="Отключить"}};ws.onclose=()=>{state.connected=false;state.auth=false;if(state.rawT){clearTimeout(state.rawT);state.rawT=null}if(state.rawQ){raw(state.rawQ);state.rawQ=""};$("connDot").className="dot";$("connText").textContent="Offline";$("stConn").textContent="нет";$("connectBtn").textContent="Подключить";log("warn","Соединение закрыто")};ws.onerror=()=>{log("err","Ошибка WebSocket");$("connDot").className="dot err"}}
+function disconnect(){if(state.ws)state.ws.close()}
+async function sendPaste(payload){const body=payload.replace(/\r?\n/g,"\r");if(!state.ws||state.ws.readyState!==1){log("err","Нет соединения");return false}state.ws.send("\x05");await new Promise(r=>setTimeout(r,120));for(let i=0;i<body.length;i+=64){if(!state.ws||state.ws.readyState!==1){log("err","Соединение потеряно при отправке (пакет "+((i/64|0)+1)+")");return false}state.ws.send(body.slice(i,i+64));await new Promise(r=>setTimeout(r,12))}await new Promise(r=>setTimeout(r,150));if(!state.ws||state.ws.readyState!==1){log("err","Соединение потеряно перед Ctrl-D");return false}state.ws.send("\x04");return true}
+function rxAppend(d){state.rxBuf+=d;if(state.rxBuf.length>40000){const cut=state.rxBuf.length-20000;state.rxBuf=state.rxBuf.slice(cut);state.rxBase+=cut}}
+function rxReset(){state.rxMark=state.rxBase+state.rxBuf.length}
+function rxSince(){const from=Math.max(0,(state.rxMark||0)-state.rxBase);return state.rxBuf.slice(from)}
+function rawQ(d){state.rawQ+=d;if(state.rawQ.length>4000){raw(state.rawQ);state.rawQ=""}if(state.rawT)clearTimeout(state.rawT);state.rawT=setTimeout(()=>{if(state.rawQ){raw(state.rawQ);state.rawQ=""}state.rawT=null},80)}
+function b64(str){const bytes=new TextEncoder().encode(str);let bin="";bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin)}
+function needsB64(s){for(let i=0;i<s.length;i++){if(s.charCodeAt(i)>127)return true}return false}
+async function waitFor(needle,ms){const t0=Date.now();while(Date.now()-t0<(ms||20000)){if(!state.ws||state.ws.readyState!==1)return false;if(rxSince().indexOf(needle)!==-1)return true;await new Promise(r=>setTimeout(r,50))}return false}
+async function pasteStep(cmd,ms){rxReset();if(!await sendPaste(cmd))return false;const ok=await waitFor(">>> ",ms||20000);await new Promise(r=>setTimeout(r,60));return ok}
+async function sendStream(code,target){const chunks=b64(code).match(/.{1,1200}/g)||[""];const t=target||"_nms_tmp.py";log("info","Передача "+chunks.length+" блоков (UTF-8 через base64)…");if(!await pasteStep("import gc;gc.collect();import ubinascii as _u")){log("err","Плата не ответила на старте");return false}if(!await pasteStep("_f=open('"+t+"','wb')")){log("err","Не удалось открыть "+t);return false}for(let i=0;i<chunks.length;i++){if(!await pasteStep("_f.write(_u.a2b_base64('"+chunks[i]+"'))",25000)){log("err","Плата не ответила на блок "+(i+1)+" из "+chunks.length);return false}if((i+1)%5===0||i===chunks.length-1)log("info","Передано блоков: "+(i+1)+"/"+chunks.length)}if(!await pasteStep("_f.close()")){log("err","Не удалось закрыть файл");return false}return true}
+async function sendCode(){if(!state.connected){toast("Нет подключения. Используйте запуск в симуляторе.");return}const code=$("editor").value;if(!needsB64(code)){log("in","Отправка кода в paste-mode…");sendPaste(code);return}log("in","Отправка кода с кириллицей (UTF-8 через base64)…");if(!await sendStream(code)){log("err","Передача прервана — проверьте соединение");return}rxReset();if(!await sendPaste("exec(open('_nms_tmp.py').read())")){log("err","Не удалось запустить код");return}await waitFor(">>> ",120000);rxReset();await sendPaste("import os as _o;_o.remove('_nms_tmp.py')");await waitFor(">>> ",8000)}
+async function saveMain(){if(!state.connected){toast("Нет подключения для записи main.py");return}const code=$("editor").value;log("in","Запись main.py ("+new TextEncoder().encode(code).length+" байт)…");if(!needsB64(code)){const payload="import ubinascii\ndata = ubinascii.a2b_base64('"+b64(code)+"')\nwith open('main.py','wb') as f:\n    f.write(data)\nprint('main.py saved', len(data), 'bytes')\n";await sendPaste(payload);return}if(!await sendStream(code,"main.py")){log("err","Запись main.py прервана");return}log("ok","main.py saved "+new TextEncoder().encode(code).length+" bytes")}
+function download(name,content,type="text/plain"){const blob=new Blob([content],{type});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const KB={
+"Символы":["{","}","[","]","(",")","<",">","=",":",";","'","\"","\\","/","|","_","#","$","%","&","*","+","-","!","?","~","^","@",".",","],
+"Python":["def","if","else","elif","while","for","in","range","True","False","None","import","from","as","print","len","str","int","and","or","not","break","continue","pass","return","with","try","except"],
+"NodeMCU":["machine","Pin","PWM","ADC","time","sleep_ms","duty","read","value","freq","Pin.OUT","Pin.IN","D0","D1","D2","D3","D4","D5","D6","D7","D8","A0"],
+"Навигация":["Tab","⇤ Tab","Enter","⌫","←","→","↑","↓","Home","End","Ctrl+C","Ctrl+D","Space"]
+};
+let kbTab="Символы";
+function renderKB(){const tabs=$("kbTabs");tabs.innerHTML="";Object.keys(KB).forEach(k=>{const b=document.createElement("button");b.className="kb-tab"+(k===kbTab?" active":"");b.textContent=k;b.onclick=()=>{kbTab=k;renderKB()};tabs.appendChild(b)});const grid=$("kbGrid");grid.innerHTML="";KB[kbTab].forEach(k=>{const b=document.createElement("button");b.className="key"+(k.length>3?" wide":"")+(k.startsWith("Ctrl")?" accent":"");b.textContent=k;b.onclick=()=>kbKey(k);grid.appendChild(b)})}
+function kbKey(k){const ed=$("editor");if(k==="Enter"){insertText("\n");return}if(k==="Space"){insertText(" ");return}if(k==="⌫"){const s=ed.selectionStart,e=ed.selectionEnd;if(s===e&&s>0)ed.setRangeText("",s-1,e,"end");else ed.setRangeText("",s,e,"end");setSource("code");updateEditor();return}if(k==="Tab"){insertText(" ".repeat(+$("tabSize").value));return}if(k==="⇤ Tab"){const s=ed.selectionStart;const lineStart=ed.value.lastIndexOf("\n",s-1)+1;const removed=Math.min(+$("tabSize").value,ed.value.slice(lineStart).match(/^ */)[0].length);if(removed)ed.setRangeText("",lineStart,lineStart+removed,"end");setSource("code");updateEditor();return}if(k==="←"||k==="→"||k==="↑"||k==="↓"||k==="Home"||k==="End"){ed.focus();const dir={"←":-1,"→":1}[k];if(dir)ed.selectionStart=ed.selectionEnd=ed.selectionStart+dir;return}if(k==="Ctrl+C"){if(state.simRunning)stopSim();else if(state.connected)state.ws.send("\x03");log("in","Ctrl+C");return}if(k==="Ctrl+D"){if(state.connected)state.ws.send("\x04");log("in","Ctrl+D");return}insertText(k)}
+function loadSettings(){try{state.settings=JSON.parse(localStorage.getItem("nodemcu-studio")||"{}")}catch(e){state.settings={}}const s=state.settings;if(s.fontSize)$("fontSize").value=s.fontSize;if(s.uiScale)$("uiScale").value=s.uiScale;if(s.blockScale)$("blockScale").value=s.blockScale;if(s.kb!==undefined)$("kbToggle").checked=s.kb;if(s.lineNums!==undefined)$("lineNums").checked=s.lineNums;if(s.wrap!==undefined)$("wrapToggle").checked=s.wrap;if(s.grid!==undefined)$("gridToggle").checked=s.grid;if(s.autoScroll!==undefined)$("autoScroll").checked=s.autoScroll;if(s.tabSize)$("tabSize").value=s.tabSize;if(s.simSpeed)$("simSpeed").value=s.simSpeed;if(s.accent)$("accent").value=s.accent;if(s.ip)$("ip").value=s.ip;if(s.pass)$("pass").value=s.pass;applySettings()}
+function applySettings(){const fs=+$("fontSize").value,sc=+$("uiScale").value,bs=+$("blockScale").value;document.documentElement.style.setProperty("--code-font",fs+"px");document.documentElement.style.setProperty("--scale",sc/100);document.documentElement.style.setProperty("--block-scale",bs/100);document.documentElement.style.setProperty("--tab",$("tabSize").value);document.documentElement.style.setProperty("--accent",$("accent").value);$("fontSizeOut").textContent=fs;$("uiScaleOut").textContent=sc+"%";$("blockScaleOut").textContent=bs+"%";$("keyboard").classList.toggle("on",$("kbToggle").checked);$("codeArea").classList.toggle("wrap",$("wrapToggle").checked);$("blockCanvas").classList.toggle("nogrid",!$("gridToggle").checked);updateEditor();state.settings={fontSize:fs,uiScale:sc,blockScale:bs,kb:$("kbToggle").checked,lineNums:$("lineNums").checked,wrap:$("wrapToggle").checked,grid:$("gridToggle").checked,autoScroll:$("autoScroll").checked,tabSize:$("tabSize").value,simSpeed:$("simSpeed").value,accent:$("accent").value,ip:$("ip").value,pass:$("pass").value};localStorage.setItem("nodemcu-studio",JSON.stringify(state.settings))}
+function loadExample(){state.blocks=defaultBlocks();state.target=null;syncFromBlocks();renderBlocks();toast("Пример: потенциометр → яркость LED")}
+function randomize(){const pins=["D1","D2","D5","D6","D7"];const pin=pins[Math.floor(Math.random()*pins.length)];const ms=[50,100,200,500][Math.floor(Math.random()*4)];state.blocks=[makeBlock("pwm"),makeBlock("repeat")];state.blocks[0].pin=pin;const rep=state.blocks[1];rep.children=[makeBlock("duty"),makeBlock("wait"),makeBlock("duty"),makeBlock("wait")];rep.children[0].val="1023";rep.children[1].ms=ms;rep.children[2].val="0";rep.children[3].ms=ms;syncFromBlocks();renderBlocks();toast("Случайный пример: мигание "+pin)}
+function resetAll(){state.blocks=[];state.target=null;syncFromBlocks();renderBlocks();toast("Блоки очищены")}
+function formatCode(){const code=$("editor").value.replace(/\t/g," ".repeat(+$("tabSize").value)).split("\n").map(l=>l.replace(/\s+$/,"")).join("\n");$("editor").value=code;setSource("code");updateEditor();toast("Форматирование выполнено")}
+function init(){loadSettings();state.blocks=defaultBlocks();$("editor").value=genCode();setSource("blocks");renderPalette();renderBlocks();renderPinout();renderKB();updateVirtual();updateEditor();setMode("code");log("ok","NodeMCU Studio готова. Darcula UI, MicroPython, WebREPL.");log("info","Запуск — локальная симуляция. На плату — WebREPL ws://192.168.4.1:8266.");log("info","Пины адресуются по надписям: D1, D2, A0. Константы уже в шапке.");
+$("editor").addEventListener("input",()=>{setSource("code");updateEditor()});
+$("editor").addEventListener("scroll",()=>{$("highlight").style.transform=`translate(${-$("codeArea").scrollLeft}px,${-$("codeArea").scrollTop}px)`;$("gutter").scrollTop=$("codeArea").scrollTop});
+$("codeArea").addEventListener("scroll",()=>{$("highlight").style.transform=`translate(${-$("codeArea").scrollLeft}px,${-$("codeArea").scrollTop}px)`;$("gutter").scrollTop=$("codeArea").scrollTop});
+$("editor").addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();insertText(" ".repeat(+$("tabSize").value))}else if(e.key==="Enter"){e.preventDefault();const ed=$("editor");const before=ed.value.slice(0,ed.selectionStart);const line=before.slice(before.lastIndexOf("\n")+1);const indent=line.match(/^ */)[0];const extra=line.trim().endsWith(":")?" ".repeat(+$("tabSize").value):"";insertText("\n"+indent+extra)}else if(e.ctrlKey&&e.key==="Enter"){e.preventDefault();runSim()}else if(e.ctrlKey&&e.key.toLowerCase()==="s"){e.preventDefault();saveMain()}else if(e.ctrlKey&&e.key.toLowerCase()==="c"&&state.simRunning){stopSim()}updateCursor()});
+$("editor").addEventListener("click",updateCursor);$("editor").addEventListener("keyup",updateCursor);
+$("codeTab").onclick=()=>setMode("code");$("blockTab").onclick=()=>setMode("blocks");
+$("connectBtn").onclick=connect;$("runBtn").onclick=runSim;$("sendBtn").onclick=sendCode;$("saveBtn").onclick=saveMain;$("stopBtn").onclick=()=>{stopSim();if(state.connected)state.ws.send("\x03")};
+$("termClear").onclick=()=>$("termOut").innerHTML="";$("termCopy").onclick=()=>navigator.clipboard.writeText($("termOut").innerText).then(()=>toast("Терминал скопирован"));
+$("termInput").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const v=e.target.value;e.target.value="";if(!v)return;log("in",v);if(state.connected){state.ws.send(needsB64(v)?"exec(__import__('ubinascii').a2b_base64('"+b64(v)+"').decode('utf-8'))\r":v+"\r")}else{const stmts=splitStatements(stripComment(v));let shown=false;try{for(const st of stmts){const ai=findAssign(st);if(ai>0){env[st.slice(0,ai).trim()]=parseExpr(st.slice(ai+1));shown=true;log("out","ok")}else{const r=parseExpr(st);if(r!==undefined){log("out",fmt(r));shown=true}}}}catch(err){log("err",err.message)}if(!shown&&!stmts.length)log("out","ok")}});
+["fontSize","uiScale","blockScale","tabSize","simSpeed","accent","ip","pass"].forEach(id=>$(id).addEventListener("input",applySettings));
+["kbToggle","lineNums","wrapToggle","gridToggle","autoScroll"].forEach(id=>$(id).addEventListener("change",applySettings));
+$("exampleBtn").onclick=loadExample;$("randomBtn").onclick=randomize;$("resetBtn").onclick=resetAll;
+$("exportBtn").onclick=()=>download("main.py",$("editor").value,"text/x-python");
+$("exportBlocksBtn").onclick=()=>download("blocks.json",JSON.stringify(state.blocks,null,2),"application/json");
+$("formatBtn").onclick=formatCode;$("copyBtn").onclick=()=>navigator.clipboard.writeText($("editor").value).then(()=>toast("Код скопирован"));
+window.addEventListener("resize",updateGutter);
+if(matchMedia("(pointer:coarse)").matches){$("kbToggle").checked=true;applySettings()}
+}
+init();
+</script>
+</body>
+</html>

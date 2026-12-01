@@ -1,0 +1,119 @@
+/* Правая панель (распиновка по фотографии платы) и терминал
+   Раздел: panels.css
+*/
+
+/* ============================================================
+   Правая панель: распиновка по фотографии платы
+   ============================================================ */
+.right{
+  background:var(--panel);border-left:1px solid var(--border-2);
+  overflow-y:auto;overflow-x:hidden;min-width:0
+}
+.pinout{border-bottom:1px solid var(--border-2);padding-bottom:.6rem}
+.panel-title.center-title{justify-content:center;text-align:center}
+
+/* Плата: на 30% меньше прежнего размера и масштабируется вместе с окном.
+   Прежний вид — картинка во всю ширину колонки (около 300 px при окне
+   1600 px), теперь около 210 px. Ниже планшетной ширины рост прекращается,
+   на телефоне размер заморожен (см. overlays.css). */
+.pin-wrap{
+  position:relative;margin:.35rem auto;line-height:0;
+  width:180px;width:clamp(180px,62%,215px);
+  container-type:inline-size
+}
+.pin-wrap img{
+  width:100%;height:auto;display:block;border-radius:var(--radius);
+  border:1px solid var(--border-2);user-select:none;-webkit-user-drag:none
+}
+/* Маркеры окрашены в те же цвета, что и легенда ниже (классы .k-*). */
+.pin-mark{
+  position:absolute;transform:translate(-50%,-50%);
+  width:12px;height:12px;
+  width:clamp(11px,6cqw,15px);height:clamp(11px,6cqw,15px);
+  padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.55);cursor:pointer;
+  box-shadow:0 0 0 1px rgba(255,255,255,.35);
+  transition:transform .12s,box-shadow .12s
+}
+.pin-mark:hover{transform:translate(-50%,-50%) scale(1.35);box-shadow:0 0 0 2px #fff;z-index:3}
+.pin-mark.active{
+  transform:translate(-50%,-50%) scale(1.35);z-index:4;
+  box-shadow:0 0 0 2px #fff,0 0 8px 3px var(--accent-soft)
+}
+
+/* ---------- цвета пинов: используются и легендой, и маркерами ---------- */
+.k-gpio{background:#6897bb}
+.k-pwr{background:#c75450}
+.k-gnd{background:#808080}
+.k-boot{background:#e8bf6a}
+.k-flash{background:#9876aa}
+.k-uart{background:#4a88c7}
+.k-adc{background:#6a8759}
+.k-ctrl{background:#a9b7c6}
+
+.legend{display:flex;flex-wrap:wrap;gap:.3rem .7rem;padding:.4rem .6rem;font-size:.72rem;color:var(--text-dim)}
+.legend span{display:inline-flex;align-items:center;gap:.3rem}
+.legend i{width:.7rem;height:.7rem;border-radius:50%;display:inline-block;flex:none}
+.pin-info{
+  margin:.3rem .6rem 0;padding:.5rem .55rem;font-size:.75rem;line-height:1.45;
+  background:var(--bg);border:1px solid var(--border-2);border-radius:var(--radius);
+  color:var(--text-dim)
+}
+.pin-info b{color:var(--text-bright)}
+.pin-info code{
+  font-family:var(--mono);font-size:.72rem;color:var(--tok-n);
+  background:var(--panel-2);border-radius:3px;padding:.02rem .25rem
+}
+.pin-info .dim{color:var(--text-dim);font-family:var(--mono);font-size:.7rem}
+.warn{color:var(--warn)}
+
+/* ============================================================
+   Терминал (высота задаётся переменной --term-h и тянется мышью)
+   ============================================================ */
+.terminal{
+  position:relative;flex:none;display:flex;flex-direction:column;
+  height:var(--term-h,170px);
+  background:var(--panel);border-top:1px solid var(--border-2)
+}
+/* Полоса захвата над шапкой терминала: тянем вверх/вниз */
+.term-resize{
+  position:absolute;top:-4px;left:0;right:0;height:9px;
+  cursor:ns-resize;z-index:6
+}
+.term-resize::after{
+  content:"";position:absolute;left:50%;top:3px;transform:translateX(-50%);
+  width:46px;height:3px;border-radius:2px;background:var(--border-2);
+  transition:background .15s
+}
+.term-resize:hover::after,.term-resize.active::after{background:var(--accent)}
+body.resizing{cursor:ns-resize;user-select:none}
+body.resizing *{cursor:ns-resize!important}
+.term-head{
+  display:flex;align-items:center;gap:.5rem;
+  padding:.35rem .6rem;background:var(--panel-2);
+  border-bottom:1px solid var(--border-2);font-size:.8rem;font-weight:600;
+  color:var(--text-bright);flex:none
+}
+.term-out{
+  flex:1 1 auto;overflow-y:auto;padding:.4rem .6rem;
+  font-family:var(--mono);font-size:12px;line-height:1.5;background:var(--bg)
+}
+.term-line{display:flex;gap:.5rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.term-time{color:#5c6063;flex:none;user-select:none}
+.term-text{min-width:0}
+.term-line.info .term-text{color:var(--info)}
+.term-line.ok   .term-text{color:var(--ok)}
+.term-line.err  .term-text{color:var(--err)}
+.term-line.warn .term-text{color:var(--warn)}
+.term-line.in   .term-text{color:var(--accent)}
+.term-line.out  .term-text{color:var(--text-bright)}
+.term-line.raw  .term-text{color:var(--text-dim)}
+.term-input{
+  display:flex;align-items:center;gap:.5rem;flex:none;
+  padding:.35rem .6rem;background:var(--panel-2);border-top:1px solid var(--border-2)
+}
+.term-input span{font-family:var(--mono);color:var(--ok);flex:none}
+.term-input input{
+  flex:1;background:var(--bg);border:1px solid var(--border-2);border-radius:4px;
+  padding:.3rem .5rem;font-family:var(--mono);outline:none;min-width:0
+}
+.term-input input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}

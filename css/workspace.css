@@ -1,0 +1,142 @@
+/* Каркас приложения, редактор, блоки
+   Раздел: workspace.css
+   Источник: index.html, строки 151-322
+*/
+
+/* ============================================================
+   Каркас приложения
+   ============================================================ */
+.app{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+main{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+  /* правая колонка тянется вместе с окном, поэтому фотография платы
+     масштабируется; ниже планшетной ширины рост прекращается */
+  display:grid;grid-template-columns:230px minmax(0,1fr) clamp(210px,24vw,340px);
+}
+
+/* ---------- левая панель: палитра ---------- */
+.left{
+  background:var(--panel);border-right:1px solid var(--border-2);
+  overflow-y:auto;overflow-x:hidden;min-width:0;
+}
+.panel-title{
+  display:flex;align-items:center;gap:.4rem;justify-content:space-between;
+  padding:.45rem .6rem;font-size:.78rem;font-weight:600;color:var(--text-bright);
+  background:var(--panel-2);border-bottom:1px solid var(--border-2);
+  position:sticky;top:0;z-index:2
+}
+.badge{
+  font-size:.66rem;font-weight:400;color:var(--text-dim);
+  background:var(--bg);border:1px solid var(--border-2);
+  border-radius:999px;padding:.05rem .45rem;white-space:nowrap
+}
+.badge.dirty{color:var(--warn);border-color:var(--warn)}
+#paletteList{padding:.5rem}
+.cat{margin-bottom:.7rem}
+.cat h3{
+  display:flex;align-items:center;gap:.35rem;
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;
+  margin:0 0 .3rem .15rem;opacity:.9
+}
+.cat h3 svg{width:13px;height:13px}
+.palette-block{
+  display:flex;align-items:flex-start;gap:.45rem;width:100%;text-align:left;
+  background:var(--panel-2);border:1px solid var(--border-2);
+  border-left:3px solid var(--cat,var(--accent));
+  border-radius:var(--radius);padding:.4rem .5rem;margin-bottom:.3rem;
+  cursor:pointer;color:var(--text);transition:background .15s,transform .1s
+}
+.palette-block:hover{background:var(--panel-3)}
+.palette-block:active{transform:scale(.985)}
+.palette-block svg{width:15px;height:15px;color:var(--cat,var(--accent));margin-top:.1rem}
+.palette-block span{display:block;font-size:.8rem;line-height:1.25;min-width:0}
+.palette-block small{
+  display:block;font-family:var(--mono);font-size:.68rem;color:var(--text-dim);
+  margin-top:.15rem;overflow-wrap:anywhere
+}
+
+/* ============================================================
+   Центр: редактор и блоки
+   ============================================================ */
+.center{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+.modebar{
+  display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+  padding:.35rem .6rem;background:var(--panel);border-bottom:1px solid var(--border-2);flex:none
+}
+.tabs{display:flex;gap:.2rem}
+.tab{
+  display:inline-flex;align-items:center;gap:.35rem;
+  background:transparent;border:1px solid transparent;border-radius:var(--radius);
+  padding:.28rem .65rem;cursor:pointer;color:var(--text-dim);font-size:.82rem
+}
+.tab:hover{background:var(--panel-2);color:var(--text)}
+.tab.active{background:var(--bg);border-color:var(--border-2);color:var(--text-bright)}
+.tab svg{width:14px;height:14px}
+.filechip{
+  font-family:var(--mono);font-size:.75rem;color:var(--text-dim);
+  background:var(--bg);border:1px solid var(--border-2);
+  border-radius:4px;padding:.12rem .45rem
+}
+
+/* ---------- редактор ---------- */
+.editor-wrap{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+  display:grid;grid-template-columns:auto minmax(0,1fr)
+}
+.gutter{
+  background:var(--panel);border-right:1px solid var(--border-2);
+  padding:.5rem .45rem;text-align:right;overflow:hidden;
+  font-family:var(--mono);font-size:var(--code-font);line-height:1.5;
+  color:var(--text-dim);user-select:none;min-width:2.6rem
+}
+.gutter div{height:1.5em}
+.gutter div.active{color:var(--text-bright);background:var(--panel-2);border-radius:3px}
+.code-area{position:relative;overflow:auto;min-width:0;background:var(--bg)}
+#highlight,#editor{
+  margin:0;border:0;padding:.5rem .7rem;
+  font-family:var(--mono);font-size:var(--code-font);line-height:1.5;
+  tab-size:var(--tab);-moz-tab-size:var(--tab);
+  white-space:pre;overflow-wrap:normal
+}
+#highlight{
+  position:absolute;top:0;left:0;min-width:100%;
+  pointer-events:none;color:var(--text)
+}
+#editor{
+  position:relative;display:block;width:100%;min-height:100%;
+  field-sizing:content;
+  background:transparent;color:transparent;caret-color:var(--text-bright);
+  outline:none;resize:none;overflow:hidden
+}
+/* Если field-sizing не поддерживается — textarea прокручивается сама,
+   чтобы длинный код оставался доступным (подсветка тогда не следует за прокруткой). */
+@supports not (field-sizing: content){
+  #editor{overflow:auto}
+  .code-area{overflow:hidden}
+}
+#editor::selection{background:rgba(33,66,131,.8)}
+.code-area.wrap #highlight,.code-area.wrap #editor{
+  white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere
+}
+
+/* токены */
+.tok-k{color:var(--tok-k)}
+.tok-s{color:var(--tok-s)}
+.tok-n{color:var(--tok-n)}
+.tok-c{color:var(--tok-c);font-style:italic}
+.tok-f{color:var(--tok-f)}
+.tok-v{color:var(--tok-v)}
+.tok-b{color:var(--tok-b)}
+
+/* ---------- ноды (канвас NodeEditor) ---------- */
+.node-canvas{
+  flex:1 1 auto;min-height:0;position:relative;overflow:hidden;
+  background:var(--bg)
+}
+/* отключение сетки нодов из настроек */
+.node-canvas.nogrid .grid-fill{display:none}
+.drop-hint{
+  font-size:.76rem;color:var(--text-dim);
+  border:1px dashed var(--border-2);border-radius:var(--radius);
+  padding:.5rem .6rem;background:rgba(0,0,0,.15)
+}

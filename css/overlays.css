@@ -1,0 +1,84 @@
+/* Экранная клавиатура, статусбар, уведомления, адаптив
+   Раздел: overlays.css
+   Источник: index.html, строки 420-498
+*/
+
+/* ============================================================
+   Экранная клавиатура
+   ============================================================ */
+.keyboard{display:none;flex:none;background:var(--panel);border-top:1px solid var(--border-2)}
+.keyboard.on{display:block}
+.kb-tabs{display:flex;gap:.2rem;padding:.3rem .5rem;overflow-x:auto;background:var(--panel-2)}
+.kb-tab{
+  background:transparent;border:1px solid transparent;border-radius:4px;
+  padding:.2rem .55rem;cursor:pointer;color:var(--text-dim);font-size:.76rem;white-space:nowrap
+}
+.kb-tab:hover{background:var(--panel-3);color:var(--text)}
+.kb-tab.active{background:var(--bg);border-color:var(--border-2);color:var(--text-bright)}
+.kb-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));
+  gap:.25rem;padding:.45rem .5rem;max-height:150px;overflow-y:auto
+}
+.key{
+  background:var(--panel-2);border:1px solid var(--border-2);border-radius:4px;
+  padding:.35rem .2rem;cursor:pointer;color:var(--text);
+  font-family:var(--mono);font-size:.78rem;text-align:center;
+  transition:background .12s,transform .08s;user-select:none
+}
+.key:hover{background:var(--panel-3)}
+.key:active{transform:scale(.94);background:var(--accent);color:#fff}
+.key.wide{grid-column:span 2}
+.key.accent{color:var(--warn);border-color:var(--warn)}
+
+/* ============================================================
+   Статусбар и уведомления
+   ============================================================ */
+.statusbar{
+  display:flex;align-items:center;gap:1rem;flex:none;flex-wrap:wrap;
+  padding:.22rem .6rem;background:var(--panel-2);
+  border-top:1px solid var(--border-2);font-size:.72rem;color:var(--text-dim)
+}
+.statusbar b{color:var(--text-bright);font-weight:600}
+.toast{
+  position:fixed;left:50%;bottom:1.4rem;transform:translateX(-50%);
+  display:flex;flex-direction:column;gap:.35rem;align-items:center;
+  pointer-events:none;z-index:50
+}
+.toast>div{
+  background:var(--panel-3);color:var(--text-bright);
+  border:1px solid var(--border-2);border-left:3px solid var(--accent);
+  border-radius:var(--radius);padding:.45rem .8rem;font-size:.82rem;
+  box-shadow:0 6px 20px rgba(0,0,0,.45);animation:toast-in .18s ease-out
+}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ============================================================
+   Адаптив: планшет / узкий экран
+   ============================================================ */
+@media (max-width:1180px){
+  main{grid-template-columns:200px minmax(0,1fr) clamp(200px,24vw,320px)}
+}
+@media (max-width:980px){
+  main{grid-template-columns:minmax(0,1fr) clamp(180px,26vw,270px)}
+  .left{display:none}
+}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{overflow:visible;min-height:0}
+  /* одна колонка: секции идут друг под другом и задают высоту сами */
+  main{display:flex;flex-direction:column;overflow:visible;min-height:0}
+  .center{min-height:0;flex:none}
+  .right{border-left:0;border-top:1px solid var(--border-2);flex:none}
+  .left{display:block;border-right:0;border-bottom:1px solid var(--border-2);flex:none}
+  /* фиксированная высота, иначе редактор перерастает свою секцию и наезжает на панель */
+  .editor-wrap{height:52vh;min-height:220px;flex:none}
+  .node-canvas{height:52vh;min-height:220px;flex:none}
+  .terminal{height:var(--term-h,150px)}
+  /* телефон: масштабирование платы прекращено, размер заморожен */
+  .pin-wrap{width:180px}
+  .topbar{gap:.35rem}
+  .settings-grid{grid-template-columns:1fr}
+}
+@media (pointer:coarse){
+  .btn{padding:.4rem .7rem}
+}

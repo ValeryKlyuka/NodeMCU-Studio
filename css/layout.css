@@ -1,0 +1,83 @@
+/* Верхняя панель и панель настроек
+   Раздел: layout.css
+   Источник: index.html, строки 75-150
+*/
+
+/* ============================================================
+   Верхняя панель
+   ============================================================ */
+.topbar{
+  display:flex;align-items:center;gap:.5rem;
+  padding:.4rem .6rem;
+  background:var(--panel);
+  border-bottom:1px solid var(--border-2);
+  flex:none;flex-wrap:wrap;
+}
+.logo{display:flex;align-items:center;gap:.45rem;font-weight:700;color:var(--text-bright);white-space:nowrap}
+.logo svg{width:20px;height:20px;color:var(--accent)}
+.logo small{display:block;font-weight:400;font-size:.68rem;color:var(--text-dim);line-height:1}
+
+.conn{display:flex;align-items:center;gap:.35rem;padding:.25rem .5rem;background:var(--bg);border:1px solid var(--border-2);border-radius:var(--radius);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--text-dim);flex:none;transition:background .2s,box-shadow .2s}
+.dot.on{background:#5fa04a;box-shadow:0 0 6px #5fa04a}
+.dot.warn{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.dot.err{background:var(--err);box-shadow:0 0 6px var(--err)}
+#connText{font-size:.8rem;color:var(--text-dim);min-width:5.2rem}
+
+.field{display:flex;align-items:center;gap:.3rem}
+.field label{font-size:.75rem;color:var(--text-dim)}
+input[type=text],input[type=password],input[type=number],select{
+  background:var(--bg);border:1px solid var(--border-2);border-radius:4px;
+  padding:.28rem .45rem;color:var(--text);outline:none;min-width:0;
+}
+input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{
+  border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)
+}
+input[type=range]{accent-color:var(--accent);height:1.1rem}
+input[type=color]{
+  width:2.2rem;height:1.6rem;padding:0;border:1px solid var(--border-2);
+  border-radius:4px;background:var(--bg);cursor:pointer
+}
+input[type=checkbox]{accent-color:var(--accent);width:1rem;height:1rem;cursor:pointer}
+
+/* ---------- кнопки ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:.35rem;
+  background:var(--accent);color:#fff;border:1px solid transparent;
+  border-radius:var(--radius);padding:.32rem .6rem;cursor:pointer;
+  font-size:.82rem;white-space:nowrap;transition:background .15s,filter .15s
+}
+.btn:hover{filter:brightness(1.12)}
+.btn:active{filter:brightness(.9)}
+.btn.ghost{background:var(--panel-2);color:var(--text);border-color:var(--border-2)}
+.btn.ghost:hover{background:var(--panel-3)}
+.btn.danger{background:var(--err);color:#fff;border-color:transparent}
+.btn.danger:hover{filter:brightness(1.12)}
+.btn svg{width:14px;height:14px;flex:0 0 auto}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+/* на время длинной операции ввод блокируется, чтобы команды не шли внахлёст */
+body.busy .btn:not(:disabled){cursor:progress}
+
+/* ============================================================
+   Панель настроек (сворачиваемая, без JS)
+   ============================================================ */
+.settings{flex:none;background:var(--panel-2);border-bottom:1px solid var(--border-2)}
+.settings>summary{
+  cursor:pointer;padding:.35rem .7rem;font-size:.8rem;color:var(--text-dim);
+  list-style:none;display:flex;align-items:center;gap:.4rem;user-select:none
+}
+.settings>summary::-webkit-details-marker{display:none}
+.settings>summary::before{content:"▸";transition:transform .15s;display:inline-block}
+.settings[open]>summary::before{transform:rotate(90deg)}
+.settings>summary:hover{color:var(--text-bright);background:var(--panel-3)}
+.settings-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:.5rem .9rem;padding:.6rem .7rem;border-top:1px solid var(--border-2)
+}
+.set-row{display:flex;align-items:center;gap:.45rem;font-size:.78rem;color:var(--text-dim)}
+.set-row>span:first-child{min-width:6.4rem;white-space:nowrap}
+.set-row output{color:var(--text-bright);font-variant-numeric:tabular-nums;min-width:2.6rem;text-align:right}
+.set-row input[type=range]{flex:1;min-width:5rem}
+.set-row input[type=number]{width:4rem}
+.set-row input[type=checkbox]{margin-left:auto}
+
