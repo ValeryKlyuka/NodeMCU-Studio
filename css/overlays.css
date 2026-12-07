@@ -64,12 +64,23 @@
 }
 @media (max-width:820px){
   body{overflow:auto}
-  .app{overflow:visible;min-height:0}
-  /* одна колонка: секции идут друг под другом и задают высоту сами */
-  main{display:flex;flex-direction:column;overflow:visible;min-height:0}
+  /* Секции идут друг под другом и задают высоту сами.
+     Раньше и .app, и main оставались flex:1 1 auto с min-height:0, поэтому
+     они сжимались до высоты экрана, а содержимое вылезало за их рамки:
+     канвас нодов уезжал ПОД терминал, и терминал перехватывал касания.
+     Измерено на 768x1024: канвас 532 px, видимыми были 54 px, все шесть
+     нодов недосягаемы пальцем (elementFromPoint давал .term-text).
+     Теперь ни .app, ни main не сжимаются, и body прокручивается целиком. */
+  .app{flex:none;overflow:visible}
+  main{display:flex;flex-direction:column;overflow:visible;flex:none}
   .center{min-height:0;flex:none}
   .right{border-left:0;border-top:1px solid var(--border-2);flex:none}
   .left{display:block;border-right:0;border-bottom:1px solid var(--border-2);flex:none}
+  /* Палитра из 25 нодов в одну колонку вырастает выше своего контейнера
+     и наезжает на терминал. Ограничиваем высоту и прокручиваем внутри. */
+  .left{max-height:38vh;overflow-y:auto}
+  .right{max-height:none}
+  #paletteList{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.25rem}
   /* фиксированная высота, иначе редактор перерастает свою секцию и наезжает на панель */
   .editor-wrap{height:52vh;min-height:220px;flex:none}
   .node-canvas{height:52vh;min-height:220px;flex:none}
@@ -79,6 +90,40 @@
   .topbar{gap:.35rem}
   .settings-grid{grid-template-columns:1fr}
 }
-@media (pointer:coarse){
-  .btn{padding:.4rem .7rem}
+/* Телефоны (уже планшета): кнопки шапки терминала не помещаются в одну
+   строку и вылезали за край — при 420px ширина документа становилась 504px,
+   виновник BUTTON#termSave (left=385, right=504). Разрешаем перенос.
+   Планшетных ширин (800 и выше) это правило не касается. */
+@media (max-width:420px){
+  .term-head{flex-wrap:wrap}
+  .topbar{flex-wrap:wrap}
 }
+/* Сенсорный экран (планшет/телефон): цели нажатия пальцем.
+   Раньше здесь padding только уменьшался, и кнопка «Подключить» имела
+   высоту ~29 px — пальцем в неё попасть трудно. Держим минимум 44 px
+   (рекомендация Apple/Google) и запрещаем двойной тап-зум. */
+@media (pointer:coarse){
+  .btn{
+    padding:.55rem .8rem;
+    min-height:44px;
+    font-size:.9rem;
+  }
+  .btn svg{width:16px;height:16px}
+  /* поля ввода пальцем: не мельче 44 px по высоте */
+  input[type=text],input[type=password],input[type=number],select{
+    min-height:44px;font-size:1rem
+  }
+  input[type=checkbox]{width:1.4rem;height:1.4rem}
+  input[type=color]{width:3rem;height:2.4rem}
+  input[type=range]{height:2rem}
+  #connText{font-size:.85rem}
+  /* вкладки «Код»/«Ноды» и кнопки терминала — тоже палец */
+  .tab{min-height:44px;display:inline-flex;align-items:center}
+  .kb-tab,.key{min-height:40px}
+  .panel-title{font-size:.9rem}
+  /* на сенсоре наведение не работает: подсказки не должны перекрывать */
+  .pin:hover .pin-tip{display:none}
+}
+/* Двойной тап по канвасу не должен масштабировать страницу. */
+.nodes-root,.editor-wrap,.terminal{touch-action:manipulation}
+.nodes-root{touch-action:none}

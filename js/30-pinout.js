@@ -101,7 +101,7 @@ let pinSelected=null;
 
 function loadPinmap(){
   let saved=null;
-  try{saved=JSON.parse(localStorage.getItem(PINMAP_KEY)||"null")}catch(e){saved=null}
+  try{saved=JSON.parse(store.get(PINMAP_KEY)||"null")}catch(e){saved=null}
   const def=defaultPinmap();
   if(!saved||!Array.isArray(saved.pins)){pinmap=def;return}
   const byId={};

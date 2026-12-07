@@ -4,7 +4,7 @@
 */
 
 function loadSettings(){
-  try{state.settings=JSON.parse(localStorage.getItem("nodemcu-studio")||"{}")}catch(e){state.settings={}}
+  try{state.settings=JSON.parse(store.get("nodemcu-studio")||"{}")}catch(e){state.settings={}}
   const s=state.settings;
   if(s.fontSize)$("fontSize").value=s.fontSize;
   if(s.uiScale)$("uiScale").value=s.uiScale;
@@ -41,5 +41,10 @@ function applySettings(){
     lineNums:$("lineNums").checked,wrap:$("wrapToggle").checked,grid:$("gridToggle").checked,
     autoScroll:$("autoScroll").checked,tabSize:$("tabSize").value,accent:$("accent").value,
     termH:state.settings.termH||0};
-  localStorage.setItem("nodemcu-studio",JSON.stringify(state.settings));
+  localStorageSave();
+}
+/* Запись настроек не должна обрывать init(): в WebView хранилище может
+   быть запрещено, а эта функция вызывается ещё до назначения обработчиков. */
+function localStorageSave(){
+  store.set("nodemcu-studio",JSON.stringify(state.settings));
 }

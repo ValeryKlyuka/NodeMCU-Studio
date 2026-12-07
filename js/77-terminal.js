@@ -31,7 +31,7 @@ function applyTermH(px) {
 function saveTermH(px) {
   state.settings = state.settings || {};
   state.settings.termH = Math.round(px);
-  try { localStorage.setItem("nodemcu-studio", JSON.stringify(state.settings)); } catch (e) {}
+  store.set("nodemcu-studio", JSON.stringify(state.settings));
 }
 
 function bindTerminalResize() {

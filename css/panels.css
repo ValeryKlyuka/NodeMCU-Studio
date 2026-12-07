@@ -85,6 +85,12 @@
   transition:background .15s
 }
 .term-resize:hover::after,.term-resize.active::after{background:var(--accent)}
+/* На сенсоре полоса захвата узкая (9 px) — пальцем не зацепить.
+   Расширяем зону нажатия, не меняя вид полоски. */
+@media (pointer:coarse){
+  .term-resize{top:-22px;height:44px}
+  .term-resize::after{top:20px;height:4px;width:64px}
+}
 body.resizing{cursor:ns-resize;user-select:none}
 body.resizing *{cursor:ns-resize!important}
 .term-head{

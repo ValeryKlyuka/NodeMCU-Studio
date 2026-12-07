@@ -37,7 +37,7 @@ function saveWorkspace(now) {
   const write = () => {
     wsTimer = null;
     try {
-      localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspaceData()));
+      store.set(WORKSPACE_KEY, JSON.stringify(workspaceData()));
     } catch (e) {
       /* Переполнение хранилища или приватный режим — молча продолжаем:
          автосохранение не должно мешать работе. */
@@ -49,7 +49,7 @@ function saveWorkspace(now) {
 
 function loadWorkspace() {
   try {
-    const d = JSON.parse(localStorage.getItem(WORKSPACE_KEY) || "null");
+    const d = JSON.parse(store.get(WORKSPACE_KEY) || "null");
     if (!d || d.format !== "nodemcu-studio-workspace") return null;
     if (typeof d.code !== "string" && !d.graph) return null;
     return d;
@@ -59,7 +59,7 @@ function loadWorkspace() {
 }
 
 function clearWorkspace() {
-  try { localStorage.removeItem(WORKSPACE_KEY); } catch (e) {}
+  try { store.remove(WORKSPACE_KEY); } catch (e) {}
 }
 
 /* Дописать незавершённую запись при уходе со страницы. */

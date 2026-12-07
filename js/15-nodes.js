@@ -37,6 +37,7 @@ var NodeEditor = (function () {
   const PROP_H = 24;    /* высота строки свойства */
   const PAD_X = 10;     /* боковой отступ внутри нода */
   const PORT_R = 5;     /* размер порта */
+  const PORT_HIT_R = 11;/* радиус зоны попадания порта на сенсоре */
   const GRID = 16;      /* шаг сетки */
   const MIN_K = 0.4;    /* минимальный зум */
   const MAX_K = 2.0;    /* максимальный зум */
@@ -1026,20 +1027,33 @@ var NodeEditor = (function () {
   }
 
   function drawPort(g, node, port, px, py, dir) {
-    const attrs = {
-      class: "port " + (port.type === "exec" ? "port-exec" : "port-data") + " " + dir,
+    const cls = "port " + (port.type === "exec" ? "port-exec" : "port-data") + " " + dir;
+    /* Невидимая зона попадания: палец крупнее порта. Класс "port"
+       обязателен — по нему ищет closestEl при начале связи.
+       Включается только в @media (pointer: coarse), поэтому на мыши
+       поведение не меняется; r=11 при шаге строк 22 соседей не перекрывает. */
+    el("circle", { class: "port port-hit", cx: px, cy: py, r: PORT_HIT_R,
       "data-node": node.id, "data-port": port.id,
-      "data-dir": dir, "data-type": port.type
-    };
+      "data-dir": dir, "data-type": port.type }, g);
+
+    let vis;
     if (port.type === "exec") {
       /* белый треугольник — направление потока вправо */
-      attrs.d = "M" + (px - PORT_R) + "," + (py - 5.5) + " L" + (px + PORT_R) + "," + py +
+      const d = "M" + (px - PORT_R) + "," + (py - 5.5) + " L" + (px + PORT_R) + "," + py +
         " L" + (px - PORT_R) + "," + (py + 5.5) + " Z";
-      return el("path", attrs, g);
+      vis = el("path", { class: cls, d: d,
+        "data-node": node.id, "data-port": port.id,
+        "data-dir": dir, "data-type": port.type }, g);
+    } else {
+      /* цветной кружок — данные */
+      vis = el("circle", { class: cls, cx: px, cy: py, r: 4.5,
+        "data-node": node.id, "data-port": port.id,
+        "data-dir": dir, "data-type": port.type }, g);
     }
-    /* цветной кружок — данные */
-    attrs.cx = px; attrs.cy = py; attrs.r = 4.5;
-    return el("circle", attrs, g);
+    /* Видимую фигуру НЕ трогаем: на мыши события должны попадать
+       в неё как раньше. Зона попадания лежит ниже неё и включается
+       только в @media (pointer: coarse). */
+    return vis;
   }
 
   /* Свойства нода: select / number / text / checkbox */
@@ -1096,8 +1110,16 @@ var NodeEditor = (function () {
       };
       ctl.addEventListener("input", apply);
       ctl.addEventListener("change", () => { apply(); render(); });
-      ctl.addEventListener("mousedown", ev => ev.stopPropagation());
-      ctl.addEventListener("dblclick", ev => ev.stopPropagation());
+      /* Поле свойства не должно начинать перетаскивание нода.
+         pointerdown (а не mousedown) — иначе на сенсоре поле
+         не получит фокус и его нельзя будет отредактировать. */
+      const keepProp = ev => { ev.stopPropagation(); };
+      ctl.addEventListener("pointerdown", keepProp);
+      ctl.addEventListener("mousedown", keepProp);
+      ctl.addEventListener("dblclick", keepProp);
+      ctl.addEventListener("pointerup", keepProp);
+      /* само поле свойств — тоже не тащим нод */
+      fo.addEventListener("pointerdown", keepProp);
       fo.appendChild(box);
     }
   }
@@ -1156,9 +1178,89 @@ var NodeEditor = (function () {
   }
 
   /* ============================================================
-     Взаимодействие
+     Взаимодействие: Pointer Events (мышь + палец)
+     ------------------------------------------------------------
+     Один палец по пустому месту — панорамирование, по ноде —
+     перетаскивание, от порта — создание связи. Два пальца —
+     пинч-зум вокруг средней точки и панорамирование по её
+     движению. Долгое нажатие по пустому месту — меню нода.
+     Мышь на десктопе сохранена полностью: средняя кнопка и
+     пробел+ЛКМ — панорамирование, колесо — зум, двойной клик —
+     меню, ЛКМ по пустому месту — снятие выделения.
      ============================================================ */
   function hideTemp() { if (tempPath) tempPath.style.opacity = "0"; }
+
+  /* Активные касания: pointerId -> последняя позиция.
+     Пока в карте два указателя — идёт пинч, одиночные жесты
+     в это время не обрабатываются. */
+  const pointers = new Map();
+  let activePointerId = null;
+  let pinch = null;
+  let longTimer = null;
+
+  const TAP_MOVE = 8;    /* сдвиг, после которого жест уже не тап, px */
+  const TAP_TIME = 400;  /* максимальная длительность тапа, мс        */
+  const LONG_PRESS = 600;/* долгое нажатие -> меню, мс                */
+
+  function isTouchLike(e) { return e.pointerType === "touch" || e.pointerType === "pen"; }
+  function nowMs() { return Date.now(); }
+  function dist2(a, b) { const dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
+
+  /* Захват указателя: на синтетических событиях может бросить */
+  function capturePointer(e) {
+    try { if (root && root.setPointerCapture) root.setPointerCapture(e.pointerId); } catch (err) { }
+  }
+  function releasePointer(e) {
+    try { if (root && root.releasePointerCapture) root.releasePointerCapture(e.pointerId); } catch (err) { }
+  }
+
+  function clearLongPress() {
+    if (longTimer !== null) { clearTimeout(longTimer); longTimer = null; }
+  }
+
+  /* Долгое нажатие по ПУСТОМУ месту: если палец не сдвинулся
+     больше порога тапа — открываем меню добавления нода. */
+  function armLongPress(clientX, clientY) {
+    clearLongPress();
+    longTimer = setTimeout(function () {
+      longTimer = null;
+      if (!drag || drag.kind !== "pan" || drag.moved) return;
+      drag = null;
+      if (root) root.classList.remove("panning");
+      const gp = toGraph(clientX, clientY);
+      openMenu(clientX, clientY, gp.x, gp.y);
+    }, LONG_PRESS);
+  }
+
+  function panDrag() { return { kind: "pan", vx: view.x, vy: view.y }; }
+
+  function startDrag(d, e) {
+    d.pointerId = e.pointerId;
+    d.startX = e.clientX;
+    d.startY = e.clientY;
+    d.startTime = nowMs();
+    d.moved = false;
+    drag = d;
+    return d;
+  }
+
+  /* Дополняет drag, созданный startLink(), полями жеста */
+  function attachGesture(e) {
+    if (!drag) return;
+    drag.pointerId = e.pointerId;
+    drag.startX = e.clientX;
+    drag.startY = e.clientY;
+    drag.startTime = nowMs();
+    drag.moved = false;
+  }
+
+  function clearPan() { if (root) root.classList.remove("panning"); }
+
+  function deselect() {
+    selected = null;
+    selectedLink = -1;
+    render();
+  }
 
   function updateTemp(clientX, clientY) {
     if (!tempPath || !drag) return;
@@ -1235,25 +1337,100 @@ var NodeEditor = (function () {
     finish();
   }
 
-  function onMouseDown(e) {
+  /* ---------- пинч-зум двумя пальцами ---------- */
+  function startPinch() {
+    clearLongPress();
+    /* если в момент второго касания тянули нод — фиксируем его позицию */
+    if (drag && drag.kind === "node") {
+      const n = nodeById(drag.id);
+      if (n) { n.x = snap(n.x); n.y = snap(n.y); if (drag.moved) touch("layout"); }
+    }
+    if (drag && drag.kind === "link") hideTemp();
+    drag = null;
+    clearPan();
+    const ids = Array.from(pointers.keys());
+    if (ids.length < 2) return;
+    const a = pointers.get(ids[0]), b = pointers.get(ids[1]);
+    pinch = {
+      a: ids[0], b: ids[1],
+      d0: Math.max(1, dist2(a, b)),
+      k0: view.k,
+      cx0: (a.x + b.x) / 2, cy0: (a.y + b.y) / 2,
+      vx0: view.x, vy0: view.y
+    };
+    render();
+  }
+
+  function updatePinch() {
+    if (!pinch) return;
+    const a = pointers.get(pinch.a), b = pointers.get(pinch.b);
+    if (!a || !b) return;
+    const d = Math.max(1, dist2(a, b));
+    const k2 = clamp(pinch.k0 * (d / pinch.d0), MIN_K, MAX_K);
+    const r = root.getBoundingClientRect();
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    /* точка графа под начальной серединой остаётся под текущей серединой:
+       это даёт и зум, и панорамирование одним жестом */
+    const gx = (pinch.cx0 - r.left - pinch.vx0) / pinch.k0;
+    const gy = (pinch.cy0 - r.top - pinch.vy0) / pinch.k0;
+    view.k = k2;
+    view.x = (cx - r.left) - gx * k2;
+    view.y = (cy - r.top) - gy * k2;
+    applyView();
+  }
+
+  function endPinch() { pinch = null; }
+
+  /* ---------- pointerdown ---------- */
+  function onPointerDown(e) {
     if (!root || !root.contains(e.target)) { if (menuEl) closeMenu(); return; }
     if (menuEl && !menuEl.contains(e.target)) closeMenu();
 
-    if (e.button === 1 || (e.button === 0 && spaceDown)) {
+    /* Поля свойств нода (foreignObject) не перехватываем: иначе поле
+       не получит фокус и с сенсора его не отредактировать. */
+    if (closestEl(e.target, ".node-prop")) return;
+    /* правая кнопка мыши нас не интересует */
+    if (e.pointerType === "mouse" && e.button === 2) return;
+
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+
+    /* ВТОРОЙ палец — пинч-зум (одиночный жест отменяется) */
+    if (pointers.size === 2) {
       e.preventDefault();
-      drag = { kind: "pan", sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
-      root.classList.add("panning");
+      capturePointer(e);
+      startPinch();
       return;
     }
-    if (e.button !== 0) return;
+    if (pointers.size > 2) return;
 
-    const target = e.target;
-    if (closestEl(target, ".node-prop")) return; /* работа с полями свойств */
+    activePointerId = e.pointerId;
+    const touch = isTouchLike(e);
 
-    const portEl = closestEl(target, ".port");
-    if (portEl) { e.preventDefault(); startLink(portEl); return; }
+    /* --- мышь: средняя кнопка или пробел+ЛКМ — панорамирование --- */
+    if (e.pointerType === "mouse" && (e.button === 1 || (e.button === 0 && spaceDown))) {
+      e.preventDefault();
+      capturePointer(e);
+      startDrag(panDrag(), e);
+      if (root) root.classList.add("panning");
+      return;
+    }
+    if (e.pointerType === "mouse" && e.button !== 0) {
+      pointers.delete(e.pointerId);
+      return;
+    }
 
-    const linkEl = closestEl(target, ".nlink-hit");
+    /* --- порт: создание связи --- */
+    const portEl = closestEl(e.target, ".port");
+    if (portEl) {
+      e.preventDefault();
+      capturePointer(e);
+      startLink(portEl);
+      attachGesture(e);
+      return;
+    }
+
+    /* --- связь: выделение --- */
+    const linkEl = closestEl(e.target, ".nlink-hit");
     if (linkEl) {
       selectedLink = parseInt(linkEl.getAttribute("data-i"), 10);
       selected = null;
@@ -1261,31 +1438,55 @@ var NodeEditor = (function () {
       return;
     }
 
-    const nodeEl = closestEl(target, ".node");
+    /* --- нода: перетаскивание --- */
+    const nodeEl = closestEl(e.target, ".node");
     if (nodeEl) {
       e.preventDefault();
+      capturePointer(e);
       const id = nodeEl.getAttribute("data-id");
       const n = nodeById(id);
       if (!n) return;
       const gp = toGraph(e.clientX, e.clientY);
       selected = id;
       selectedLink = -1;
-      drag = { kind: "node", id: id, dx: gp.x - n.x, dy: gp.y - n.y, moved: false };
+      startDrag({ kind: "node", id: id, dx: gp.x - n.x, dy: gp.y - n.y }, e);
       nodeEl.classList.add("dragging");
       nodeEl.classList.add("sel");
       return;
     }
 
-    selected = null;
-    selectedLink = -1;
-    render();
+    /* --- пустое место --- */
+    if (touch) {
+      /* палец по пустому месту — панорамирование холста */
+      e.preventDefault();
+      capturePointer(e);
+      startDrag(panDrag(), e);
+      if (root) root.classList.add("panning");
+      armLongPress(e.clientX, e.clientY);
+      return;
+    }
+    /* мышь по пустому месту — снять выделение (как было) */
+    deselect();
   }
 
-  function onMouseMove(e) {
-    if (!drag) return;
+  /* ---------- pointermove ---------- */
+  function onPointerMove(e) {
+    const p = pointers.get(e.pointerId);
+    if (p) { p.x = e.clientX; p.y = e.clientY; }
+
+    if (pinch) { updatePinch(); return; }
+    if (!drag || e.pointerId !== drag.pointerId) return;
+
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && (Math.abs(dx) > TAP_MOVE || Math.abs(dy) > TAP_MOVE)) {
+      drag.moved = true;
+      clearLongPress(); /* палец поехал — меню уже не открываем */
+    }
+
     if (drag.kind === "pan") {
-      view.x = drag.vx + (e.clientX - drag.sx);
-      view.y = drag.vy + (e.clientY - drag.sy);
+      view.x = drag.vx + dx;
+      view.y = drag.vy + dy;
       applyView();
       return;
     }
@@ -1295,33 +1496,72 @@ var NodeEditor = (function () {
       const gp = toGraph(e.clientX, e.clientY);
       n.x = gp.x - drag.dx;
       n.y = gp.y - drag.dy;
-      drag.moved = true;
       moveNodeVisual(drag.id);
       return;
     }
     if (drag.kind === "link") updateTemp(e.clientX, e.clientY);
   }
 
-  function onMouseUp(e) {
-    if (!drag) return;
+  /* ---------- pointerup ---------- */
+  function onPointerUp(e) {
+    pointers.delete(e.pointerId);
+    releasePointer(e);
+
+    if (pinch) {
+      if (e.pointerId === pinch.a || e.pointerId === pinch.b) {
+        endPinch();
+        /* оставшийся палец продолжаем как панорамирование */
+        const rest = Array.from(pointers.keys());
+        if (rest.length === 1) {
+          const id = rest[0];
+          const q = pointers.get(id);
+          const fake = { pointerId: id, clientX: q.x, clientY: q.y, pointerType: q.type };
+          startDrag(panDrag(), fake);
+          if (root) root.classList.add("panning");
+        }
+      }
+      return;
+    }
+
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    clearLongPress();
     const d = drag;
+    drag = null;
+
     if (d.kind === "pan") {
-      drag = null;
-      if (root) root.classList.remove("panning");
+      clearPan();
+      /* тап пальцем по пустому месту — снять выделение */
+      if (!d.moved && d.startTime && nowMs() - d.startTime < TAP_TIME) deselect();
       return;
     }
     if (d.kind === "node") {
-      drag = null;
       const n = nodeById(d.id);
       if (n) {
         n.x = snap(n.x);
         n.y = snap(n.y);
+        /* координаты изменились — скрипт пересобирать не нужно */
         if (d.moved) touch("layout");
       }
       render();
       return;
     }
-    if (d.kind === "link") finishLink(e.clientX, e.clientY);
+    if (d.kind === "link") {
+      if (d.moved || d.detached) finishLink(e.clientX, e.clientY);
+      else { hideTemp(); render(); }
+    }
+  }
+
+  /* ---------- pointercancel ---------- */
+  function onPointerCancel(e) {
+    pointers.delete(e.pointerId);
+    clearLongPress();
+    if (pinch) { endPinch(); return; }
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const d = drag;
+    drag = null;
+    clearPan();
+    if (d.kind === "link") hideTemp();
+    if (d.kind === "node") render();
   }
 
   function onWheel(e) {
@@ -1343,6 +1583,16 @@ var NodeEditor = (function () {
     if (closestEl(e.target, ".node") || closestEl(e.target, ".nlink-hit") || closestEl(e.target, ".node-menu")) return;
     const gp = toGraph(e.clientX, e.clientY);
     openMenu(e.clientX, e.clientY, gp.x, gp.y);
+  }
+
+  /* Системное меню на холсте не нужно: на Android долгое нажатие
+     открывало бы его вместо меню добавления нода, а pointerup
+     мог бы не прийти вовсе. В полях свойств меню оставляем —
+     оттуда удобно вставлять текст. */
+  function onContextMenu(e) {
+    if (closestEl(e.target, ".node-prop")) return;
+    if (menuEl && menuEl.contains(e.target)) return;
+    e.preventDefault();
   }
 
   function onKeyDown(e) {
@@ -1368,6 +1618,16 @@ var NodeEditor = (function () {
 
   function onKeyUp(e) {
     if (e.code === "Space") { spaceDown = false; if (root) root.classList.remove("space"); }
+  }
+
+  /* Сброс жестов при потере фокуса окном */
+  function onBlur() {
+    spaceDown = false;
+    clearLongPress();
+    pointers.clear();
+    endPinch();
+    if (drag) { drag = null; hideTemp(); clearPan(); render(); }
+    if (root) root.classList.remove("space");
   }
 
   /* ============================================================
@@ -1464,14 +1724,21 @@ var NodeEditor = (function () {
 
     buildHud();
 
-    on(root, "mousedown", onMouseDown);
+    /* Pointer Events покрывают мышь, палец и стилус одним потоком.
+       pointercancel обязателен: система может забрать жест
+       (например, свайп от края экрана на Android). */
+    on(root, "pointerdown", onPointerDown);
     on(root, "dblclick", onDblClick);
     on(root, "wheel", onWheel, { passive: false });
-    on(document, "mousemove", onMouseMove);
-    on(document, "mouseup", onMouseUp);
+    on(document, "pointermove", onPointerMove);
+    on(document, "pointerup", onPointerUp);
+    on(document, "pointercancel", onPointerCancel);
     on(document, "keydown", onKeyDown);
     on(document, "keyup", onKeyUp);
-    on(window, "blur", () => { spaceDown = false; });
+    on(window, "blur", onBlur);
+    /* Системное меню по долгому нажатию на Android глушит pointerup,
+       поэтому на холсте его подавляем. */
+    on(root, "contextmenu", onContextMenu);
 
     applyView();
     render();
@@ -1489,6 +1756,10 @@ var NodeEditor = (function () {
     tempLayer = null; nodeLayer = null; tempPath = null;
     hud = null; zoomEl = null; menuEl = null;
     drag = null; spaceDown = false;
+    clearLongPress();
+    pointers.clear();
+    activePointerId = null;
+    pinch = null;
   }
 
   /* ============================================================

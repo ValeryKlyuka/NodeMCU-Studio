@@ -17,7 +17,7 @@ const BOARD_NAME_KEY = "nodemcu-studio-board-name";
    к адресу платы, чтобы имя одной платы не «переехало» на другую. */
 function loadBoardName() {
   try {
-    const d = JSON.parse(localStorage.getItem(BOARD_NAME_KEY) || "null");
+    const d = JSON.parse(store.get(BOARD_NAME_KEY) || "null");
     if (d && d.ip === BASE_IP && typeof d.name === "string") return d.name;
   } catch (e) {}
   return "";
@@ -25,7 +25,7 @@ function loadBoardName() {
 
 function saveBoardName(name) {
   try {
-    localStorage.setItem(BOARD_NAME_KEY, JSON.stringify({ ip: BASE_IP, name: name }));
+    store.set(BOARD_NAME_KEY, JSON.stringify({ ip: BASE_IP, name: name }));
   } catch (e) {}
 }
 
@@ -139,7 +139,13 @@ function wsConnect(timeoutMs) {
     try {
       ws = new WebSocket("ws://" + ip + ":" + WEBREPL_PORT);
     } catch (e) {
-      log("err", "Неверный адрес: " + ip);
+      /* Ровно эта ветка ловит запрет незашифрованных соединений (ws://)
+         во встроенных браузерах Android: конструктор бросает исключение
+         сразу, без onerror/onclose. Раньше пользователь не видел ничего. */
+      log("err", "Браузер запретил соединение ws://" + ip + ":" + WEBREPL_PORT + " (" +
+                 (e && e.message ? e.message : e) + ").");
+      log("info", "Откройте файл в обычном браузере (Chrome) — встроенные " +
+                  "просмотрщики Android блокируют ws:// к локальной сети.");
       finish(false);
       return;
     }
@@ -213,7 +219,13 @@ function wsConnect(timeoutMs) {
     };
 
     ws.onerror = () => {
-      if (!state.rebooting && !state.closing) log("err", "Ошибка WebSocket");
+      if (!state.rebooting && !state.closing) {
+        log("err", "Ошибка WebSocket: плата не ответила на ws://" + BASE_IP + ":" + WEBREPL_PORT + ".");
+        if (IS_FILE) {
+          log("info", "Проверьте: 1) планшет/ПК подключён к точке доступа платы; " +
+                      "2) WebREPL запущен; 3) браузер разрешает ws:// в локальной сети.");
+        }
+      }
       finish(false);
     };
   });
@@ -221,13 +233,46 @@ function wsConnect(timeoutMs) {
 
 function connect() {
   if (state.connected) { disconnect(); return; }
+  if (state.busy) { log("warn", "Идёт операция с платой — подождите."); return; }
+
   log("info", "Подключение к ws://" + BASE_IP + ":" + WEBREPL_PORT);
+  setConnUI(false);
+  $("connDot").className = "dot warn";
+  $("connText").textContent = "Connecting";
+
+  let done = false;
+  /* Страховка: что бы ни случилось внутри, через 15 с кнопка снова живая,
+     а пользователь видит внятную причину. */
+  const guard = setTimeout(() => {
+    if (done) return;
+    done = true;
+    log("err", "Не удалось подключиться. Проверьте, что устройство в сети платы и WebREPL запущен.");
+    setConnUI(false);
+  }, 15000);
+
   wsConnect(12000).then(ok => {
-    if (ok) detectBoardName();
-    if (!ok && !state.connected) {
-      log("err", "Не удалось подключиться. Проверьте, что ПК в сети платы и WebREPL запущен.");
+    if (done) return;
+    done = true;
+    clearTimeout(guard);
+    if (ok) {
+      detectBoardName();
+    } else if (!state.connected) {
+      /* Молчаливое угасание индикатора — самый непонятный исход: плата
+         принимает соединение, но не присылает приглашение «>>> ». Раньше
+         на этом пути не было ни одной строки в терминале, и пользователь
+         видел, как «Connecting» просто гаснет. Теперь объясняем причину. */
+      log("err", "Плата не ответила на ws://" + BASE_IP + ":" + WEBREPL_PORT + " (нет приглашения REPL).");
+      log("info", "Проверьте: 1) открыт ли WebREPL на плате; 2) не занят ли он другим " +
+                  "клиентом — WebREPL пускает только одного; 3) не крутит ли плата " +
+                  "бесконечный цикл без паузы. Помогает перезагрузка платы.");
       setConnUI(false);
     }
+  }).catch(e => {
+    if (done) return;
+    done = true;
+    clearTimeout(guard);
+    log("err", "Ошибка подключения: " + (e && e.message ? e.message : e));
+    setConnUI(false);
   });
 }
 

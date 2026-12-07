@@ -7,6 +7,39 @@ const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const state={mode:"code",source:"nodes",dirty:false,connected:false,auth:false,ws:null,settings:{},busy:false,rebooting:false,closing:false,tempDirty:false,running:false,quiet:false};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* Безопасное хранилище.
+   Встроенные браузеры Android (WebView), открывающие страницу с file://,
+   часто запрещают localStorage и бросают SecurityError уже при обращении
+   к свойству. Обычная запись localStorage.setItem(...) без защиты обрывает
+   init() — и тогда обработчики кнопок не назначаются вовсе: кнопка
+   «Подключить» молча не реагирует, а в терминале нет ни одной строки.
+   Поэтому весь код работает только через store: он никогда не бросает. */
+const store=(()=>{
+  let ok=false;
+  try{const k="__nms_probe__";window.localStorage.setItem(k,"1");window.localStorage.removeItem(k);ok=true}catch(e){ok=false}
+  return {
+    ok:ok,
+    get(k){try{return window.localStorage.getItem(k)}catch(e){return null}},
+    set(k,v){try{window.localStorage.setItem(k,v);return true}catch(e){return false}},
+    remove(k){try{window.localStorage.removeItem(k);return true}catch(e){return false}}
+  };
+})();
+
+/* Открыта ли страница с диска (file://). От этого зависит часть подсказок. */
+const IS_FILE=location.protocol==="file:";
+
+/* Выполнить шаг инициализации, не давая одной ошибке убить всё приложение.
+   Раньше любое исключение в начале init() (например запрет localStorage
+   во встроенном браузере Android) обрывало init() до назначения
+   обработчиков — кнопки оставались мёртвыми. Теперь шаг падает отдельно,
+   в терминале появляется причина, а остальное приложение продолжает жить. */
+function safe(what,fn){
+  try{return fn()}catch(e){
+    try{log("err","Сбой на шаге «"+what+"»: "+(e&&e.message?e.message:e))}catch(_){}
+    return undefined;
+  }
+}
 /* Цвета категорий: палитра нодов и подсветка */
 const CATS={start:"#a9b7c6",pin:"#6897bb",logic:"#cc7832",loop:"#9876aa",math:"#6a8759",text:"#e8bf6a",time:"#4a88c7"};
 const PINS={D0:16,D1:5,D2:4,D3:0,D4:2,D5:14,D6:12,D7:13,D8:15,A0:0};
@@ -71,3 +104,30 @@ let rawEl=null,rawBuf="",rawTimer=null;
 function rawFlush(){if(rawTimer){clearTimeout(rawTimer);rawTimer=null}if(rawEl&&rawBuf){rawEl.innerHTML=`<span class="term-text">${esc(rawBuf)}</span>`;rawBuf=""}if($("autoScroll").checked){const o=$("termOut");o.scrollTop=o.scrollHeight}}
 function raw(text){const out=$("termOut");const parts=String(text).replace(/\r\n/g,"\n").replace(/\r/g,"\n").split("\n");for(let i=0;i<parts.length;i++){if(i>0){rawFlush();rawEl=null}if(parts[i]){if(!rawEl){rawEl=document.createElement("div");rawEl.className="term-line raw";rawEl.innerHTML='<span class="term-text"></span>';out.appendChild(rawEl)}rawBuf+=parts[i]}}if(rawEl)rawEl.innerHTML=`<span class="term-text">${esc(rawBuf)}</span>`;if(rawTimer)clearTimeout(rawTimer);rawTimer=setTimeout(rawFlush,150);if($("autoScroll").checked)out.scrollTop=out.scrollHeight}
 function download(name,content,type="text/plain"){const blob=new Blob([content],{type});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+
+/* Копирование в буфер обмена с запасным путём.
+   navigator.clipboard есть не везде: во встроенных браузерах Android и на
+   file:// его может не быть, а обращение к нему без проверки ломает
+   обработчик кнопки. Запасной путь — скрытая textarea + execCommand. */
+function copyText(text,okMsg,errMsg){
+  const fallback=()=>{
+    try{
+      const ta=document.createElement("textarea");
+      ta.value=text;ta.setAttribute("readonly","");
+      ta.style.position="fixed";ta.style.top="-1000px";
+      document.body.appendChild(ta);ta.select();
+      const ok=document.execCommand("copy");
+      ta.remove();
+      toast(ok?(okMsg||"Скопировано"):(errMsg||"Не удалось скопировать"));
+      return ok;
+    }catch(e){toast(errMsg||"Не удалось скопировать");return false}
+  };
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(text)
+        .then(()=>{toast(okMsg||"Скопировано");return true})
+        .catch(()=>fallback());
+    }
+  }catch(e){}
+  return Promise.resolve(fallback());
+}

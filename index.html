@@ -14,6 +14,22 @@
 </head>
 <body>
 
+<!-- Если JavaScript выключен вовсе, ни один скрипт не выполнится и баннер
+     из скрипта не появится. <noscript> — единственный способ сказать об
+     этом. Он идёт ПЕРВЫМ в body: при узком окне .app растёт по содержимому,
+     и элемент в конце body оказался бы ниже экрана (проверено: top=986 при
+     высоте окна 485). Баннер — обычный элемент потока, поэтому он занимает
+     своё место и ничего не перекрывает. -->
+<noscript>
+  <div role="alert" style="flex:none;max-height:40vh;overflow:auto;
+       background:#c75450;color:#fff;font:14px/1.5 system-ui,Segoe UI,Arial,sans-serif;
+       padding:14px 18px">
+    <b>NodeMCU Studio не запустилась: в браузере выключен JavaScript.</b>
+    <div style="margin-top:6px">Включите JavaScript для этой страницы и обновите её (F5).
+    Если включить нельзя — откройте файл в Chrome: он выполняет JavaScript всегда.</div>
+  </div>
+</noscript>
+
 <!-- ============ Верхняя панель ============ -->
 <header class="topbar">
   <span class="logo">
@@ -152,5 +168,70 @@
 <script src="js/77-terminal.js"></script>
 <script src="js/78-workspace.js"></script>
 <script src="js/80-app.js"></script>
+
+<!-- Если JavaScript выключен вовсе, ни один скрипт не выполнится и баннер
+     ниже не появится. <noscript> — единственный способ сказать об этом.
+     Он объявлен в начале body (см. выше). -->
+
+<!-- Страховка на случай, если файлы приложения не доехали до устройства
+     (скопирован один HTML без папок js/ и css/) или один из модулей упал.
+     Тогда кнопки молча не работают — вместо этого показываем причину.
+     Баннер вставляется в конец body и занимает собственную полосу: сверху
+     он закрывал кнопку «Подключить», а снизу position:fixed закрывал
+     статусбар. В потоке он не перекрывает ни то, ни другое. -->
+<script>
+(function(){
+  /* Важно: модули объявляют свои глобалы через const/let. Такие имена
+     НЕ становятся свойствами window, поэтому проверять надо typeof по
+     самому идентификатору, а не window["имя"]. */
+  function missing(){
+    var out=[];
+    function chk(n,ok){ if(!ok) out.push(n); }
+    chk("00-core",    typeof $!=="undefined" && typeof state!=="undefined" && typeof store!=="undefined");
+    chk("15-nodes",   typeof NodeEditor!=="undefined");
+    chk("20-editor",  typeof setMode!=="undefined" && typeof clearCode!=="undefined");
+    chk("30-pinout",  typeof renderPinout!=="undefined");
+    chk("50-webrepl", typeof connect!=="undefined" && typeof runButton!=="undefined" && typeof flashBoard!=="undefined");
+    chk("60-keyboard",typeof renderKB!=="undefined");
+    chk("70-settings",typeof applySettings!=="undefined");
+    chk("75-sketch",  typeof bindSketchButtons!=="undefined");
+    chk("77-terminal",typeof bindTerminalResize!=="undefined");
+    chk("78-workspace",typeof saveWorkspace!=="undefined" && typeof loadWorkspace!=="undefined");
+    return out;
+  }
+  var miss=missing();
+  var wired=(document.getElementById("connectBtn")||{}).onclick;
+  if(!miss.length&&wired) return;
+
+  var box=document.createElement("div");
+  box.setAttribute("role","alert");
+  /* В потоке, а не position:fixed. Так баннер занимает собственную полосу
+     и ничего не перекрывает: сверху он закрывал кнопку «Подключить»
+     (elementFromPoint в её центре возвращал текст баннера), а снизу —
+     статусбар с «Режим/Ln/Col/Плата». body это flex-колонка, поэтому
+     flex:none + порядок вставки дают нужное место без наложений. */
+  box.style.cssText="flex:none;max-height:40vh;overflow:auto;"+
+    "background:#c75450;color:#fff;font:14px/1.5 system-ui,Segoe UI,Arial,sans-serif;"+
+    "padding:14px 18px";
+  var h=document.createElement("b");
+  h.textContent="NodeMCU Studio не запустилась: не загрузились файлы приложения.";
+  box.appendChild(h);
+  var p=document.createElement("div");
+  p.style.marginTop="6px";
+  p.textContent=miss.length
+    ? ("Не загрузились модули: "+miss.join(", ")+".")
+    : "Файлы загрузились, но инициализация прервалась.";
+  box.appendChild(p);
+  var p2=document.createElement("div");
+  p2.style.marginTop="6px";
+  p2.textContent="Скопируйте на устройство ВСЮ папку «NodeMCU Studio» "+
+    "(файл NodeMCU Studio.html вместе с папками js и css) и откройте HTML "+
+    "в обычном браузере — Chrome, а не во встроенном просмотрщике.";
+  box.appendChild(p2);
+  /* Вставляем В НАЧАЛО body: при узком окне .app растёт по содержимому, и
+     баннер в конце body оказался бы ниже экрана. Там же, где <noscript>. */
+  (document.body||document.documentElement).insertBefore(box,(document.body||document.documentElement).firstChild);
+})();
+</script>
 </body>
 </html>

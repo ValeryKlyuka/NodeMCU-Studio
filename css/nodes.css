@@ -75,6 +75,10 @@
 
 /* ---------- порты: exec = треугольник, data = кружок ---------- */
 .port{cursor:crosshair}
+/* Зона попадания существует всегда, но на мыши она «прозрачна»:
+   события идут видимой фигуре, а та отдаёт их сама. На сенсоре
+   (pointer: coarse) круг становится активным — см. media ниже. */
+.port-hit{fill:transparent;stroke:none;pointer-events:none}
 .port-exec{
   fill:var(--text-bright);
   stroke:var(--bg);
@@ -91,6 +95,40 @@
   transition:r .12s
 }
 .port-data:hover{stroke:var(--text-bright)}
+
+/* ---------- сенсорный ввод: крупные цели ----------
+   @media (pointer: coarse) срабатывает на планшетах и телефонах,
+   поэтому вся геометрия мыши остаётся нетронутой. Цвета — только
+   из темы Darcula, новых не вводим. */
+@media (pointer: coarse){
+  /* Невидимый круг r=11 (задаётся в JS как PORT_HIT_R) становится
+     активным: он лежит НИЖЕ видимой фигуры, поэтому попадание по
+     центру порта по-прежнему достаётся треугольнику/кружку, а
+     промах рядом ловит эта зона. */
+  .port-hit{pointer-events:all;fill:transparent;stroke:none}
+  .port{cursor:pointer}
+  /* Крупнее цель — крупнее подсветка при нажатии, чтобы палец
+     видел, что именно он задел. */
+  .port-exec:hover,.port-data:hover{stroke:var(--text-bright);stroke-width:2}
+}
+
+/* ---------- сенсорный ввод: поля свойств нода ----------
+   foreignObject строки свойства имеет высоту PROP_H-4, поэтому
+   контролы растягиваем на всю строку и увеличиваем шрифт:
+   так в них проще попасть пальцем, не ломая сетку нода. */
+@media (pointer: coarse){
+  .node-prop select,
+  .node-prop input{
+    font-size:13px;padding:2px 5px;min-height:20px
+  }
+  .node-prop input[type=number],
+  .node-prop input[type=text]{width:100%;max-width:none}
+  .node-prop input[type=checkbox]{
+    width:18px;height:18px;flex:none
+  }
+  .node-prop-label{font-size:12px}
+  .node-prop select{cursor:pointer}
+}
 
 /* ---------- поля свойств внутри нода ---------- */
 .node-prop-fo{overflow:visible}
